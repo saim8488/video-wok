@@ -16,7 +16,7 @@ import numpy as np
 
 
 def motion_curve(path: str | Path, sample_fps: float = 8.0, size: int = 64) -> tuple[np.ndarray, float, float]:
-    """Return (motion per sampled frame, sample_fps, duration). motion[0] is 0."""
+    """Return (motion per sampled frame, sample_fps, duration). motion[0] copies motion[1]."""
     cap = cv2.VideoCapture(str(path))
     native_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -32,6 +32,8 @@ def motion_curve(path: str | Path, sample_fps: float = 8.0, size: int = 64) -> t
             prev = grey
         idx += 1
     cap.release()
+    if len(values) > 1:
+        values[0] = values[1]  # frame 0 has no predecessor
     return np.array(values), native_fps / step, n_frames / native_fps
 
 
@@ -40,6 +42,22 @@ def normalise(curves: dict[str, np.ndarray], pct: float = 99.0) -> tuple[dict[st
     allv = np.concatenate([c for c in curves.values() if c.size])
     scale = max(float(np.percentile(allv, pct)), 1e-9)
     return {k: np.clip(v / scale, 0.0, 1.0) for k, v in curves.items()}, scale
+
+
+def percentile_rank(sorted_ref: np.ndarray, x) -> np.ndarray:
+    """Mid-rank percentile of x within sorted_ref, so tied values share the middle rank."""
+    lo = np.searchsorted(sorted_ref, x, side="left")
+    hi = np.searchsorted(sorted_ref, x, side="right")
+    return (lo + hi) / (2 * sorted_ref.size)
+
+
+def quantile_normalise(curves: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Map every frame value to its percentile among all frames in the dataset.
+
+    Beat strengths are rank-normalised the same way in prompts.build_dataset, so
+    the energy reward compares like with like: 0.5 means "median" on both sides."""
+    allv = np.sort(np.concatenate([c for c in curves.values() if c.size]))
+    return {k: percentile_rank(allv, v) for k, v in curves.items()}
 
 
 def buckets(curves: dict[str, np.ndarray]) -> dict[str, str]:

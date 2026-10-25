@@ -17,5 +17,5 @@ ablations:
 # Not wired yet: these mirror the defaults in rewards/*.py. Hook up in train/.
 params:
   duration_power: 2.0
-  cut_sigma_s: 0.25
+  cut_sigma_s: 0.5  # MSR-VTT mirror is 3 fps, so onsets are only known to ~0.33 s
   semantic_normalize: minmax

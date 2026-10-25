@@ -25,7 +25,7 @@ def test_beats_found_at_120_bpm(click_track):
     assert dur == pytest.approx(10.0, abs=0.05)
     assert len(times) >= 10
     assert np.median(np.diff(times)) == pytest.approx(0.5, abs=0.05)
-    assert strengths.min() >= 0 and strengths.max() <= 1
+    assert strengths.min() >= 0
 
 
 def test_segments_cover_consecutive_beats():
@@ -55,6 +55,7 @@ def test_motion_is_zero_then_high(square_video):
     assert fps == pytest.approx(8.0)
     assert dur == pytest.approx(4.0, abs=0.1)
     half = len(curve) // 2
+    assert curve[0] == curve[1]
     assert curve[1:half - 1].max() < 0.5
     assert curve[half + 1 :].mean() > 2.0
 
@@ -64,3 +65,17 @@ def test_normalise_and_buckets():
     norm, scale = normalise(curves)
     assert all(v.max() <= 1.0 for v in norm.values())
     assert buckets(norm) == {"a": "low", "b": "medium", "c": "high"}
+
+
+def test_quantile_normalise_spreads_skewed_motion():
+    from features.motion import quantile_normalise
+
+    rng = np.random.default_rng(0)
+    curves = {f"v{i}": rng.exponential(0.05, 50) for i in range(20)}  # mostly near zero
+    q = quantile_normalise(curves)
+    allq = np.concatenate(list(q.values()))
+    assert 0 < allq.min() and allq.max() < 1
+    assert np.median(allq) == pytest.approx(0.5, abs=0.02)
+    # monotonic within a curve
+    c = curves["v0"]
+    assert np.all(np.argsort(c, kind="stable") == np.argsort(q["v0"], kind="stable"))

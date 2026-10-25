@@ -6,9 +6,10 @@ import numpy as np
 from rewards.schema import Decision, DecisionRecord
 
 
-def cut_alignment_reward(decision: Decision, record: DecisionRecord, sigma: float = 0.25) -> float:
+def cut_alignment_reward(decision: Decision, record: DecisionRecord, sigma: float = 0.5) -> float:
     """Gaussian-weighted motion onset around the start offset, relative to the
-    strongest onset anywhere in the clip. The best possible start scores 1.0."""
+    strongest onset anywhere in the clip. The best possible start scores 1.0.
+    sigma=0.5 s because the MSR-VTT mirror is 3 fps (one motion sample per 0.33 s)."""
     cand = record.candidates[decision.clip]
     onset = np.maximum(np.diff(cand.motion), 0.0)
     if onset.size == 0 or onset.max() <= 0:

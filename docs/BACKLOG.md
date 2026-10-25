@@ -14,24 +14,28 @@ This file records what's done in the first ~2-hour pass and what comes next, in 
 
 ## Done (2026-10-25)
 
-- `features/clip_embed.py`: open_clip ViT-B/32 (laion2b). One mean embedding per clip from 8 frames, plus every caption. **It hasn't been run yet**, because torch isn't installed in `.venv`.
-- `prompts/build_dataset.py`: hash-based 80/10/10 split by video and by track, 2 hard distractors plus 1 random clip, and the matching clip shown with a different caption from the storyboard line. Six tests in `tests/test_build_dataset.py`.
+- `features/clip_embed.py`: open_clip ViT-B/32 (laion2b). One mean embedding per clip from 8 frames, plus every caption. Run on 2026-10-25.
+- `prompts/build_dataset.py`: hash-based 80/10/10 split by video and by track, 2 hard distractors plus 1 random clip, and the matching clip shown with a different caption from the storyboard line. Tests are in `tests/test_build_dataset.py`.
 - `download_data.sh` now takes `msrvtt` / `fma` / `extra` / `all` targets.
-- Downloads were stopped on purpose. Only the MSR-VTT caption JSON files are in `data/raw/msrvtt/`. A partial `fma_metadata.zip.part` remains, and the next run resumes it.
+- All data downloaded: MSR-VTT (10,000 videos) and FMA small (8,000 tracks, sha1 OK).
+- Features cached in `features/cache/`:
+  - **Beats:** 7,994 tracks. 6 FMA files are corrupt and were skipped. Strengths are unclipped and rank-normalised in the builder, with ties sharing the middle rank.
+  - **Motion:** 10,000 clips.
+  - **CLIP:** 10,000 videos and 167,733 captions. Text-to-video R@1 is 32.9 on 1,000 videos, in line with zero-shot ViT-B/32.
+- **The MSR-VTT mirror is 3 fps, 298x224.** We decided to keep it, so cut-alignment sigma was widened from 0.25 s to 0.5 s. Fetch a full-fps copy only if RQ1 shows cut timing matters.
+- **Test-1k videos have only one caption on this mirror,** so the builder can't use them. Records are drawn from the other 9,000 videos.
+- **Dataset** in `data/processed/` (gitignored): 2,400 train, 300 val, 300 test. Rebuild with `python -m prompts.build_dataset --n 3000`.
+- **`eval/sanity_check.py`** on val:
+  - The full-reward heuristic picks the matching clip 77.7% of the time (semantic-only: 79.0%), so the distractors are hard enough.
+  - Mean reward without the format term: heuristic 0.857, random 0.546, always-first 0.543.
+  - Beat strength median is 0.51, and window motion median is 0.51 at random starts.
 
 ## Next, in order
 
-1. **Install torch (cu126) and open_clip**, then embed the captions. The caption JSON files are already downloaded.
-2. **Download the media:** run `bash data/download_data.sh msrvtt` and `... fma` in two shells. That's about 1 MB/s from HF, so roughly 40 min for MSR-VTT and about 2 h for FMA.
-3. **Run the motion, CLIP-video and beat extractors.** Spot-check motion on 10 MSR-VTT clips by eye.
-4. **Run `prompts.build_dataset`** on the real features.
-5. **Wire `configs/rewards.yaml`** into the reward params. Right now the defaults are hard-coded in `rewards/*.py`.
-6. **Heuristic baseline** (`eval/heuristic.py`): argmax of the total reward over the clip × a start grid. Then measure how often the heuristic picks the "matching" clip. If it's above ~95%, the distractors are too easy.
-7. **Sanity check before any training:**
-   - Do random and always-first floors score clearly below the heuristic?
-   - Does a prompted Qwen3-1.7B with `enable_thinking=False` produce parseable JSON?
-8. **Rater app and RQ1** (Phase 4).
-9. **GRPO** (Phase 5): start from Unsloth's Qwen3 (4B) GRPO notebook and swap in `unsloth/Qwen3-1.7B-unsloth-bnb-4bit`. Pass `make_reward_funcs(store, [...])` and `reward_weights`.
+1. **Wire `configs/rewards.yaml`** into the reward params. Right now the defaults are hard-coded in `rewards/*.py`.
+2. **Prompted baseline:** check that Qwen3-1.7B with `enable_thinking=False` produces parseable JSON on val, and score it with `eval/sanity_check` helpers. This is the "before training" point.
+3. **Rater app and RQ1** (Phase 4).
+4. **GRPO** (Phase 5): start from Unsloth's Qwen3 (4B) GRPO notebook and swap in `unsloth/Qwen3-1.7B-unsloth-bnb-4bit`. Pass `make_reward_funcs(store, [...])` and `reward_weights`.
 
 ## Known simplifications to revisit
 

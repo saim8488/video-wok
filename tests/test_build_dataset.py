@@ -51,3 +51,21 @@ def test_target_position_is_shuffled(records):
 def test_deterministic_for_seed(records):
     again = build_records(*synthetic(), n=300, seed=0)
     assert [r.meta for r in again["val"]] == [r.meta for r in records["val"]]
+
+
+def test_rank_strengths_is_uniform_and_order_preserving():
+    from prompts.build_dataset import rank_strengths
+
+    segs = {"a": [{"start": 0, "duration": 1, "strength": 0.9}, {"start": 1, "duration": 1, "strength": 0.95}],
+            "b": [{"start": 0, "duration": 1, "strength": 0.8}, {"start": 1, "duration": 1, "strength": 1.0}]}
+    ranked = rank_strengths(segs)
+    assert [s["strength"] for s in ranked["b"]] == [0.125, 0.875]
+    assert [s["strength"] for s in ranked["a"]] == [0.375, 0.625]
+    assert ranked["a"][0]["start"] == 0  # other fields kept
+
+
+def test_rank_strengths_gives_ties_the_middle_rank():
+    from prompts.build_dataset import rank_strengths
+
+    segs = {"a": [{"strength": 1.0}, {"strength": 1.0}, {"strength": 1.0}, {"strength": 0.1}]}
+    assert [s["strength"] for s in rank_strengths(segs)["a"]] == [0.625, 0.625, 0.625, 0.125]

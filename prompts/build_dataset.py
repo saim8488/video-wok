@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from features.audio_beats import segments
-from features.motion import buckets, normalise
+from features.motion import buckets, percentile_rank, quantile_normalise
 from prompts.build_prompt import build_messages
 from rewards.schema import Candidate, DecisionRecord, RecordStore
 
@@ -55,6 +55,16 @@ def _unit(x: np.ndarray) -> np.ndarray:
     return x / np.linalg.norm(x, axis=-1, keepdims=True)
 
 
+def rank_strengths(segs: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """Replace each segment's strength with its percentile among all segments.
+    Raw per-track strengths skew high (median ~0.8), motion is ranked the same way."""
+    allv = np.sort([s["strength"] for ss in segs.values() for s in ss])
+    if allv.size == 0:
+        return segs
+    return {t: [{**s, "strength": float(percentile_rank(allv, s["strength"]))}
+                for s in ss] for t, ss in segs.items()}
+
+
 def build_records(
     videos: dict[str, Video],
     tracks: dict[str, Track],
@@ -66,11 +76,10 @@ def build_records(
 ) -> dict[str, list[DecisionRecord]]:
     rng = np.random.default_rng(seed)
     out: dict[str, list[DecisionRecord]] = {s: [] for s in SPLITS}
+    segs = rank_strengths({t: segments(tracks[t].beat_times, tracks[t].beat_strengths, 2) for t in tracks})
     for split in SPLITS:
         vids = sorted(v for v in videos if split_of(v) == split and len(videos[v].captions) >= 2)
-        trks = sorted(t for t in tracks if split_of(t) == split)
-        segs = {t: segments(tracks[t].beat_times, tracks[t].beat_strengths, 2) for t in trks}
-        trks = [t for t in trks if segs[t]]
+        trks = [t for t in sorted(tracks) if split_of(t) == split and segs[t]]
         if len(vids) < k or not trks:
             continue
         # mean caption embedding per video, for hard-distractor mining
@@ -125,13 +134,14 @@ def load_videos(caption_npz: Path, clip_videos: Path, motion_dir: Path) -> dict[
         if p.stem in vid_emb and p.stem in by_vid:
             m = np.load(p)
             if m["motion"].size >= 2:
-                raw[p.stem] = m["motion"]
+                raw[p.stem] = np.r_[m["motion"][1], m["motion"][1:]]  # older caches have motion[0] = 0
                 meta[p.stem] = (float(m["fps"]), float(m["duration"]))
-    norm, _ = normalise(raw)
+    norm = quantile_normalise(raw)
     bks = buckets(norm)
-    captions = cap["captions"].tolist()
+    # npz members are re-read from disk on every access, so pull them out once
+    captions, cap_embs = cap["captions"].tolist(), cap["embs"]
     return {
-        v: Video([captions[i] for i in by_vid[v]], cap["embs"][by_vid[v]], vid_emb[v].astype(np.float32),
+        v: Video([captions[i] for i in by_vid[v]], cap_embs[by_vid[v]], vid_emb[v].astype(np.float32),
                  norm[v], meta[v][0], meta[v][1], bks[v])
         for v in norm
     }

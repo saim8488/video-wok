@@ -13,15 +13,16 @@ import numpy as np
 
 
 def beats_and_strengths(path: str | Path, sr: int = 22050) -> tuple[np.ndarray, np.ndarray, float]:
-    """Return (beat_times, beat_strengths in [0, 1], duration)."""
+    """Return (beat_times, beat_strengths, duration). Strengths are onset strength
+    over the track's 95th percentile, unclipped: values above 1 are kept so they
+    can still be ranked against each other in prompts.build_dataset."""
     y, sr = librosa.load(str(path), sr=sr, mono=True)
     onset_env = librosa.onset.onset_strength(y=y, sr=sr)
     _, beat_frames = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
     beat_times = librosa.frames_to_time(beat_frames, sr=sr)
     raw = onset_env[beat_frames] if len(beat_frames) else np.zeros(0)
-    # normalise per track by the 95th percentile so one loud hit doesn't flatten the rest
     scale = np.percentile(onset_env, 95) if onset_env.size else 1.0
-    strengths = np.clip(raw / max(scale, 1e-9), 0.0, 1.0)
+    strengths = raw / max(scale, 1e-9)
     return beat_times, strengths, len(y) / sr
 
 
