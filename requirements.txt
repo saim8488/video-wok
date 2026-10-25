@@ -1,0 +1,11 @@
+# Phase 0-3 (rewards, features, tests). Python 3.12.
+numpy
+scipy
+librosa
+soundfile
+opencv-python-headless
+pyyaml
+pytest
+
+# Phase 1 CLIP features and Phase 5 training — install when you get there:
+# torch (CUDA build from pytorch.org), open_clip_torch, unsloth, trl, peft, bitsandbytes

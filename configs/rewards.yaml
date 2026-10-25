@@ -1,0 +1,21 @@
+# Starting weights. Revisit after the RQ1 human-validation study:
+# drop or down-weight any component that doesn't correlate with ratings.
+weights:
+  semantic: 0.4
+  energy: 0.2
+  duration: 0.2
+  cut: 0.1
+  format: 0.1
+
+# Single-reward ablations (Phase 3). Each run keeps `format` so outputs stay parseable.
+ablations:
+  semantic_only: [semantic, format]
+  energy_only: [energy, format]
+  duration_only: [duration, format]
+  cut_only: [cut, format]
+
+# Not wired yet: these mirror the defaults in rewards/*.py. Hook up in train/.
+params:
+  duration_power: 2.0
+  cut_sigma_s: 0.25
+  semantic_normalize: minmax
