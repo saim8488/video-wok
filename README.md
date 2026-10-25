@@ -24,8 +24,10 @@ uv pip install --python .venv -r requirements.txt
 
 ```bash
 bash data/download_data.sh          # MSR-VTT + FMA small, ~9.7 GB, into data/raw/
-bash data/download_data.sh --all    # + QVHighlights annotations, RefineCut-Bench metadata
+bash data/download_data.sh all      # + QVHighlights annotations, RefineCut-Bench metadata
 ```
+
+The targets `msrvtt`, `fma` and `extra` fetch one dataset each. MSR-VTT and FMA come from different hosts, so running `msrvtt` and `fma` in two shells roughly halves the wait.
 
 | Data | Source | License |
 |---|---|---|
@@ -39,7 +41,12 @@ bash data/download_data.sh --all    # + QVHighlights annotations, RefineCut-Benc
 ```bash
 .venv/Scripts/python -m features.audio_beats data/raw/fma/fma_small features/cache/audio
 .venv/Scripts/python -m features.motion data/raw/msrvtt/videos features/cache/motion
+.venv/Scripts/python -m features.clip_embed captions data/raw/msrvtt/msrvtt_train_9k.json data/raw/msrvtt/msrvtt_test_1k.json --out features/cache/clip/captions.npz
+.venv/Scripts/python -m features.clip_embed videos data/raw/msrvtt/videos features/cache/clip/videos.npz
+.venv/Scripts/python -m prompts.build_dataset --n 3000 --out data/processed
 ```
+
+CLIP needs a CUDA torch build: `uv pip install --python .venv torch torchvision --index-url https://download.pytorch.org/whl/cu126 && uv pip install --python .venv open_clip_torch`.
 
 ## Layout
 

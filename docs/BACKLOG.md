@@ -12,22 +12,26 @@ This file records what's done in the first ~2-hour pass and what comes next, in 
 - `tests/`: 34 tests covering hand-built good and bad decisions for each reward, a prompt-leakage guard, and features on a click track and a moving-square video.
 - `docs/related_work.md`: verified links and the RefineCut positioning.
 
+## Done (2026-10-25)
+
+- `features/clip_embed.py`: open_clip ViT-B/32 (laion2b). One mean embedding per clip from 8 frames, plus every caption. **It hasn't been run yet**, because torch isn't installed in `.venv`.
+- `prompts/build_dataset.py`: hash-based 80/10/10 split by video and by track, 2 hard distractors plus 1 random clip, and the matching clip shown with a different caption from the storyboard line. Six tests in `tests/test_build_dataset.py`.
+- `download_data.sh` now takes `msrvtt` / `fma` / `extra` / `all` targets.
+- Downloads were stopped on purpose. Only the MSR-VTT caption JSON files are in `data/raw/msrvtt/`. A partial `fma_metadata.zip.part` remains, and the next run resumes it.
+
 ## Next, in order
 
-1. **Run `bash data/download_data.sh`** and the two feature extractors on the real data. Spot-check motion on 10 MSR-VTT clips by eye.
-2. **`features/clip_embed.py`**: open_clip ViT-B/32. Sample 4-8 frames per clip, take the mean embedding and L2-normalise it. Also embed the caption text. This needs a torch CUDA install.
-3. **`prompts/build_dataset.py`**:
-   - Sample (track, segment) pairs and an MSR-VTT caption.
-   - Pick 1 matching clip, 1-2 hard distractors (nearest by caption-text embedding) and 1-2 random clips.
-   - Shuffle the candidate order, emit `DecisionRecord`s, and split 80/10/10 **by source video and track**.
-   - Add a test that no video or track appears in two splits.
-4. **Wire `configs/rewards.yaml`** into the reward params. Right now the defaults are hard-coded in `rewards/*.py`.
-5. **Heuristic baseline** (`eval/heuristic.py`): argmax of the total reward over the clip × a start grid. Then measure how often the heuristic picks the "matching" clip. If it's above ~95%, the distractors are too easy.
-6. **Sanity check before any training:**
+1. **Install torch (cu126) and open_clip**, then embed the captions. The caption JSON files are already downloaded.
+2. **Download the media:** run `bash data/download_data.sh msrvtt` and `... fma` in two shells. That's about 1 MB/s from HF, so roughly 40 min for MSR-VTT and about 2 h for FMA.
+3. **Run the motion, CLIP-video and beat extractors.** Spot-check motion on 10 MSR-VTT clips by eye.
+4. **Run `prompts.build_dataset`** on the real features.
+5. **Wire `configs/rewards.yaml`** into the reward params. Right now the defaults are hard-coded in `rewards/*.py`.
+6. **Heuristic baseline** (`eval/heuristic.py`): argmax of the total reward over the clip × a start grid. Then measure how often the heuristic picks the "matching" clip. If it's above ~95%, the distractors are too easy.
+7. **Sanity check before any training:**
    - Do random and always-first floors score clearly below the heuristic?
    - Does a prompted Qwen3-1.7B with `enable_thinking=False` produce parseable JSON?
-7. **Rater app and RQ1** (Phase 4).
-8. **GRPO** (Phase 5): start from Unsloth's Qwen3 (4B) GRPO notebook and swap in `unsloth/Qwen3-1.7B-unsloth-bnb-4bit`. Pass `make_reward_funcs(store, [...])` and `reward_weights`.
+8. **Rater app and RQ1** (Phase 4).
+9. **GRPO** (Phase 5): start from Unsloth's Qwen3 (4B) GRPO notebook and swap in `unsloth/Qwen3-1.7B-unsloth-bnb-4bit`. Pass `make_reward_funcs(store, [...])` and `reward_weights`.
 
 ## Known simplifications to revisit
 

@@ -224,3 +224,4 @@ data/raw/
 data/processed/
 features/cache/
 runs/
+data/*.log
