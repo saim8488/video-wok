@@ -1,0 +1,92 @@
+Paper pool log (Assignment 02 screening)
+========================================
+Project: agentic short-form clip composer (video-wok)
+Author: Saim Ali Abbasi (23i-2065), Mohammad Abdullah (23i-0121)
+Last updated: 2026-10-26
+
+Purpose
+-------
+Papers that were read and then dropped (full-text exclusions, with reasons), plus a
+queue of papers still to be read. These are NOT part of the included-studies list in
+"agentic literature review.pdf"; they sit outside the final 9. Kept here so every
+screening decision is traceable for the PRISMA record.
+
+Section A: read, then removed from the list (full-text excluded)
+---------------------------------------------------------------
+
+1. DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models
+   Link: https://arxiv.org/abs/2402.03300 (arXiv preprint, Shao et al., 2024)
+   Status: arXiv preprint, not assigned to a peer-reviewed venue.
+   Decision: Excluded on 2026-10-26 (short version: "reproducible but not directly
+   citeable or useful"). REVERSED later the same day: reinstated to the to-read
+   queue (Section B) as a candidate study.
+   Reason for exclusion (now historical): the GRPO content seemed already covered by
+   DeepSeek-R1, which is already in the included list.
+   Reason for reinstatement: DeepSeekMath is the paper that introduced GRPO. The
+   project's core training algorithm is GRPO and the suggested novelty claim is
+   "first online RLVR for an editing decision", so the primary source of GRPO is a
+   foundational study of record. Cite as an arXiv preprint (arXiv is allowed when
+   justified and clearly labelled; justification: primary source of the GRPO
+   algorithm), with DeepSeek-R1 (Nature 2025) kept as the peer-reviewed anchor.
+
+2. UniCreative: Unifying Long-form Logic and Short-form Sparkle via Reference-Free
+   Reinforcement Learning
+   Link: https://aclanthology.org/2026.findings-acl.1179/
+   Details verified against the ACL Anthology page on 2026-10-26:
+   Wei et al., Findings of the ACL 2026 (San Diego), pages 23563-23583,
+   DOI: 10.18653/v1/2026.findings-acl.1179.
+   Status: Peer-reviewed ACL Findings paper (details checked on 2026-10-26).
+   Decision: Excluded.
+   Reason: About creative writing (an adaptive constraint-aware reward model, AC-GenRM,
+   plus an ACPO alignment policy, evaluated on writing benchmarks). Not applicable to
+   the video-editing problem. Note: decision to be re-verified once more before the
+   final submission, since only the abstract has been read so far.
+
+3. ELLMPEG: An Edge-based Agentic LLM Video Processing Tool
+   Link: https://arxiv.org/abs/2602.00028 (Azimi, Farahani, Prodan, Timmerer;
+   submitted 2026-01-17)
+   Status: arXiv preprint. The arXiv "Comments" field says it was accepted at the
+   MMSys 2026 conference - confirm the official venue record before citing it as
+   either a preprint or a conference paper.
+   Decision: Excluded.
+   Reason: Totally irrelevant to this work. Edge deployment of an agentic LLM that
+   generates FFmpeg/VVenC command lines (RAG + self-reflection, command-validity
+   metrics on a 480-query dataset). Concerned with command generation at the edge and
+   energy cost, not with editing decisions, beat-aligned cutting or reward
+   verifiability for editing.
+
+Section B: reading queue (added papers, plus reinstatements)
+-------------------------------------------------------------------------------
+Papers here are either not yet read (so not candidates for exclusion) or have had
+an exclusion decision reversed.
+
+1. VideoAgent: All-in-One Framework for Video Understanding and Editing
+   Link: https://arxiv.org/abs/2606.23327 (arXiv preprint)
+   Status: arXiv preprint, not peer-reviewed. NOTE: docs/related_work.md lists it as
+   "EMNLP 2026" - verify the actual venue status against the official record before
+   it is cited.
+   Decision: Added to the reading queue on 2026-10-26. Not yet read in full, so it
+   cannot be a candidate for exclusion yet. Once read, it moves to Section A (with a
+   reason) or to the included list.
+
+2. Writing-Zero: Bridge the Gap Between Non-verifiable Tasks and Verifiable Rewards
+   Link: https://arxiv.org/abs/2506.00103 (Jia et al., v1 2025-05-30, v2 2025-06-11)
+   Status: arXiv preprint (no peer-reviewed venue listed as of 2026-10-26).
+   Decision: Added to the reading queue on 2026-10-26. Not yet read in full, so it
+   cannot be a candidate for exclusion yet. Topic (pairwise generative reward model
+   with self-principled critique and BRPO to make subjective writing assessments
+   verifiable) looks relevant to the reward-verifiability angle, so it may strengthen
+   the rewards theme.
+
+3. DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models
+   Link: https://arxiv.org/abs/2402.03300 (arXiv preprint, Shao et al., 2024)
+   Status: arXiv preprint, not assigned to a peer-reviewed venue.
+   Decision: Reinstated to the queue on 2026-10-26 (was excluded earlier the same
+   day - see Section A, entry 1). Already read once: it introduces GRPO with
+   group-relative advantages, and reports strong results on math-reasoning
+   benchmarks (GSM8K, MATH, AIME and the like).
+   Role in the review: foundational methods study - primary source of the GRPO
+   algorithm that this project's training is built on. Label as preprint in the
+   extraction table; DeepSeek-R1 stays the peer-reviewed anchor for the same topic.
+   To do: re-check its contributions/evaluation/limitations sections when filling
+   the extraction table.
