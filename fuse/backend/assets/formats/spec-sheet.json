@@ -1,0 +1,36 @@
+{
+  "id": "spec-sheet",
+  "label": "Spec sheet",
+  "description": "For a product whose numbers are the pitch. Two to four specs in a row, then the product itself, then the price. No story — the argument is the list.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam"],
+      "bg": "broll", "weight": 0.8, "motion": "push_in",
+      "transition_out": "whip_left"
+    },
+    {
+      "id": "spec",
+      "templates": ["stat_card", "bullet_build", "comparison"],
+      "bg": "broll", "weight": 1.0, "min": 2, "max": 4,
+      "transition_out": "whip_right"
+    },
+    {
+      "id": "shot",
+      "templates": ["product_callout"],
+      "bg": "broll", "fg": "product", "weight": 1.1, "min": 1, "max": 2,
+      "transition_out": "push_up"
+    },
+    {
+      "id": "price",
+      "templates": ["price_slash"],
+      "bg": "broll", "weight": 1.1, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 0.9
+    }
+  ]
+}

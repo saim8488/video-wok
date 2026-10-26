@@ -226,3 +226,6 @@ features/cache/
 runs/
 data/*.log
 features/*.log
+
+# fuse/ has its own .gitignore; the Python template's lib/ rule above would drop the UI's API client
+!fuse/frontend/src/lib/

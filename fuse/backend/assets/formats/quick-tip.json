@@ -1,0 +1,30 @@
+{
+  "id": "quick-tip",
+  "label": "Quick tip",
+  "description": "Top of funnel: one useful thing, no product and no price. The shortest structure here — two required beats, so it is the one that survives a ten-second cut with its point intact.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam", "quote_card"],
+      "bg": "broll", "weight": 1.0, "motion": "push_in",
+      "transition_out": "whip_left"
+    },
+    {
+      "id": "tip",
+      "templates": ["bullet_build", "ranked_list", "stat_card", "comparison"],
+      "bg": "broll", "weight": 1.3, "min": 1, "max": 2,
+      "transition_out": "fade"
+    },
+    {
+      "id": "aside",
+      "templates": ["quote_card", "lower_third"],
+      "bg": "broll", "weight": 0.8, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 0.8, "min": 0, "max": 1
+    }
+  ]
+}

@@ -30,6 +30,11 @@ This file records what's done in the first ~2-hour pass and what comes next, in 
   - Mean reward without the format term: heuristic 0.857, random 0.546, always-first 0.543.
   - Beat strength median is 0.51, and window motion median is 0.51 at random starts.
 
+## Done (2026-10-26)
+
+- **Fuse vendored into `fuse/`** (backend, React UI and docs, from Fuse commit `76a534e`). It shares the repo venv (`requirements-fuse.txt`). Its local media (`backend/assets/presets`, voices, brand kits, ~16 GB) and model cache stay in the standalone Fuse folder and aren't copied.
+- **`agent_tools/`**: a tool registry with OpenAI/Qwen-style schemas and `call()` returning errors as observations. Fifteen `fuse_*` tools wrap the Studio and Brand router functions. `tests/test_agent_tools.py` checks the schemas against the function signatures. The current benchmarks don't touch any of this.
+
 ## Next, in order
 
 1. **Wire `configs/rewards.yaml`** into the reward params. Right now the defaults are hard-coded in `rewards/*.py`.

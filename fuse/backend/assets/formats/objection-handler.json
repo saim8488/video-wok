@@ -1,0 +1,42 @@
+{
+  "id": "objection-handler",
+  "label": "Objection handler",
+  "description": "Say the thing the viewer is already thinking, then take it apart. The objection is quoted back at them, the answer is where the evidence goes, and the offer only arrives once the argument is finished.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam", "quote_card"],
+      "bg": "broll", "weight": 0.9, "motion": "pan_left",
+      "transition_out": "whip_right"
+    },
+    {
+      "id": "objection",
+      "templates": ["quote_card", "hook_slam"],
+      "bg": "broll", "weight": 1.0, "min": 1, "max": 2,
+      "transition_out": "dip_to_black"
+    },
+    {
+      "id": "answer",
+      "templates": ["comparison", "stat_card", "bullet_build"],
+      "bg": "broll", "weight": 1.3, "min": 1, "max": 3,
+      "transition_out": "push_up"
+    },
+    {
+      "id": "proof",
+      "templates": ["quote_card", "stat_card"],
+      "bg": "broll", "weight": 1.0, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "offer",
+      "templates": ["price_slash", "product_callout"],
+      "bg": "broll", "fg": "product", "weight": 1.2,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 0.9, "min": 0, "max": 1
+    }
+  ]
+}

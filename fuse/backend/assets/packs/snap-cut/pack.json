@@ -1,0 +1,20 @@
+{
+  "label": "Snap cut",
+  "description": "Fast and loud. Every second cut whips, soft transitions become hard ones, and the stills pan rather than drift. Reach for it when the product is fun and the audience is scrolling fast.",
+  "transitions": {
+    "cut": ["cut", "whip_left", "cut", "whip_right"],
+    "fade": ["whip_left", "whip_right"],
+    "dip_to_black": "whip_right",
+    "dip_to_white": "push_up",
+    "push_down": "push_up"
+  },
+  "motions": ["pan_left", "pan_right", "push_in"],
+  "copy": [
+    "Hook lines are lowercase and blunt, like a text message from a friend.",
+    "Cut every sentence down to its punchline. No setup, no throat-clearing.",
+    "One number per beat, never two.",
+    "End on the offer, not on a slogan."
+  ],
+  "rights_confirmed": false,
+  "ip": false
+}

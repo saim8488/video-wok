@@ -1,0 +1,15 @@
+{
+  "label": "Quiet luxury",
+  "description": "Calm and editorial. Every cut becomes a dissolve or a dip to black, stills only push in and pull out, nothing whips. Reach for it for premium products and anything that should feel expensive.",
+  "transitions": {
+    "*": ["fade", "dip_to_black"]
+  },
+  "motions": ["push_in", "pull_out"],
+  "copy": [
+    "Understated. Short declarative sentences, no exclamation marks.",
+    "No hype words: never 'amazing', 'game-changing' or 'must-have'.",
+    "Let one specific detail carry each beat instead of a claim."
+  ],
+  "rights_confirmed": false,
+  "ip": false
+}

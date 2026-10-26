@@ -1,0 +1,47 @@
+# ── Fuse ML dependencies — WORKING SETUP (verified 2026-07-16) ────────────────
+#
+# Environment: project-local conda env at .venv, Python 3.11 (NOT 3.10!)
+#   conda create -p .venv python=3.11 -y -c conda-forge --override-channels
+#   conda install -p .venv -y -c conda-forge --override-channels ffmpeg
+#
+# WHY Python 3.11: f5-tts pins numpy<=1.26.4 on Python<=3.10, while whisperx
+# needs numpy>=2.1 — unresolvable on 3.10. On 3.11+ the pin disappears.
+#
+# Activate first (fresh terminal needed once after `conda init`):
+#   conda activate H:\projects\Fuse\.venv
+#
+# STEP 1 — PyTorch CUDA (RTX 3060 Ti / any Ampere+). Install torchvision here
+# too, or a later PyPI install will silently replace CUDA torch with CPU torch:
+#   pip install torch==2.8.0 torchaudio==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu126
+# (CPU-only: same command with --index-url https://download.pytorch.org/whl/cpu)
+#
+# STEP 2 — core backend deps:
+#   pip install -r requirements.txt
+#
+# STEP 3 — f5-tts + whisperx TOGETHER in one command (one resolver pass):
+#   pip install f5-tts git+https://github.com/m-bain/whisperX.git
+#
+# Do NOT pip-install faster-whisper separately — whisperx brings its own.
+#
+# STEP 4 (OPTIONAL) — local AI backgrounds (SDXL image generation):
+#   pip install diffusers accelerate peft
+#   .venv\python.exe backend\scripts\download_image_models.py   (~7.7GB into .cache/)
+# None of these pin torch, so CUDA torch survives. Skip entirely if you only
+# use preset clips or the Kling API — the rest of the pipeline is unaffected.
+#
+# Verified working versions:
+#   torch            2.8.0+cu126
+#   torchaudio       2.8.0+cu126
+#   torchvision      0.23.0+cu126
+#   f5-tts           1.1.21
+#   whisperx         3.8.7rc1 (git)
+#   faster-whisper   1.2.1
+#   ctranslate2      4.8.1
+#   numpy            2.4.4
+#   transformers     5.14.1
+#   diffusers        0.39.0   (optional — AI backgrounds)
+#   peft             0.19.1   (optional — LoRA loading)
+#
+# Verify everything:   check_setup.bat          (env checks)
+#                      check_setup.bat --full   (real GPU inference + video render)
+# ──────────────────────────────────────────────────────────────────────────────

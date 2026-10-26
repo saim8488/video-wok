@@ -1,0 +1,36 @@
+{
+  "id": "testimonial-wall",
+  "label": "Testimonial wall",
+  "description": "Other people's words carry the whole argument. A short setup, two to four customer quotes back to back, one number that says how many of them there are, then the offer.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam", "quote_card"],
+      "bg": "broll", "weight": 0.9, "motion": "push_in",
+      "transition_out": "whip_left"
+    },
+    {
+      "id": "voice",
+      "templates": ["quote_card"],
+      "bg": "broll", "weight": 1.3, "min": 2, "max": 4,
+      "transition_out": "fade"
+    },
+    {
+      "id": "tally",
+      "templates": ["stat_card"],
+      "bg": "broll", "weight": 1.0, "min": 0, "max": 1,
+      "transition_out": "push_up"
+    },
+    {
+      "id": "offer",
+      "templates": ["product_callout", "price_slash"],
+      "bg": "broll", "fg": "product", "weight": 1.2,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 0.9, "min": 0, "max": 1
+    }
+  ]
+}

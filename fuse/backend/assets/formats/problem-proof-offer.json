@@ -1,0 +1,36 @@
+{
+  "id": "problem-proof-offer",
+  "label": "Problem, proof, offer",
+  "description": "The workhorse. Name the problem in the first two seconds, back it with evidence, then make the offer. Proof stretches from one point to three.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam", "quote_card"],
+      "bg": "broll", "weight": 1.0, "motion": "push_in",
+      "transition_out": "whip_left"
+    },
+    {
+      "id": "problem",
+      "templates": ["comparison", "hook_slam"],
+      "bg": "broll", "weight": 1.1, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "proof",
+      "templates": ["stat_card", "bullet_build", "quote_card"],
+      "bg": "broll", "weight": 1.2, "min": 1, "max": 3,
+      "transition_out": "push_up"
+    },
+    {
+      "id": "offer",
+      "templates": ["product_callout", "price_slash"],
+      "bg": "broll", "fg": "product", "weight": 1.3,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 1.0, "min": 0, "max": 1
+    }
+  ]
+}

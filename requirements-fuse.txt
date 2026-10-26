@@ -1,0 +1,23 @@
+# Fuse pipeline (fuse/, exposed to the agent through agent_tools/). Install on top of requirements.txt;
+# the full command is in README.md § Setup. Three things it needs:
+#   - whisperx hard-requires torch~=2.8.0, so torch is pinned here for the whole venv, with the CUDA
+#     local tag so a resolver cannot satisfy it with a CPU build from PyPI.
+#   - --no-sources: whisperx's pyproject routes torch to a cu128 index through [tool.uv.sources].
+#   - --index-strategy unsafe-best-match: torchcodec has no Windows wheel on the PyTorch index, only on PyPI.
+# CPU-only machine: replace +cu126 with +cpu below and use the .../whl/cpu index.
+torch==2.8.0+cu126
+torchaudio==2.8.0+cu126
+torchvision==0.23.0+cu126
+
+-r fuse/backend/requirements.txt
+
+# Versions Fuse was verified with (fuse/backend/requirements-ml.txt). Manim's traps in fuse/SYSTEM.md are
+# against 0.20. Do not add faster-whisper; whisperx brings its own.
+manim==0.20.1
+f5-tts==1.1.21
+whisperx @ git+https://github.com/m-bain/whisperX.git
+
+# Optional, local SDXL backgrounds (fuse_background_ai_images); models via fuse/backend/scripts/download_image_models.py
+# diffusers
+# accelerate
+# peft

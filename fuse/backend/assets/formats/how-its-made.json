@@ -1,0 +1,36 @@
+{
+  "id": "how-its-made",
+  "label": "How it's made",
+  "description": "Process as proof. Two to five steps in order, then the finished thing. The steps do the selling, so the offer beat can be almost silent.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam", "quote_card"],
+      "bg": "broll", "weight": 0.9, "motion": "pan_right",
+      "transition_out": "whip_left"
+    },
+    {
+      "id": "step",
+      "templates": ["bullet_build", "stat_card", "comparison"],
+      "bg": "broll", "weight": 1.1, "min": 2, "max": 5,
+      "transition_out": "push_up"
+    },
+    {
+      "id": "payoff",
+      "templates": ["product_callout"],
+      "bg": "broll", "fg": "product", "weight": 1.2,
+      "transition_out": "fade"
+    },
+    {
+      "id": "credit",
+      "templates": ["lower_third"],
+      "bg": "broll", "weight": 0.7, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 0.9, "min": 0, "max": 1
+    }
+  ]
+}

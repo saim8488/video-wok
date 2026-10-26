@@ -20,6 +20,27 @@ uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m pytest -q        # Linux/macOS: .venv/bin/python
 ```
 
+The full venv, with CLIP and the Fuse pipeline (CUDA 12.6 torch 2.8, which whisperx pins), is one more install on top. Flags are explained in `requirements-fuse.txt`:
+
+```bash
+uv pip install --python .venv -r requirements.txt -r requirements-fuse.txt open_clip_torch --extra-index-url https://download.pytorch.org/whl/cu126 --index-strategy unsafe-best-match --no-sources
+.venv/Scripts/python fuse/backend/scripts/install_ffmpeg.py
+```
+
+## Fuse tools
+
+`fuse/` is the Fuse short-form video app (Studio: topic to 9:16 brainrot video; Brand: branded video from a client's asset kit), vendored with its UI. `agent_tools/` exposes it to the agent as tool calls. It's an addition: none of it is scored by the current rewards or benchmarks.
+
+```python
+from agent_tools import schemas, call
+tools = schemas()                                    # pass as tools= to the chat template
+call("fuse_write_script", {"topic": "octopus hearts", "length": "30 seconds"})
+```
+
+Every call returns `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`. Studio runs `fuse_write_script` → `fuse_narrate` → `fuse_align` → `fuse_background_*` → `fuse_render`, or all of them at once with `fuse_make_video`. Keys go in `fuse/.env` (copy `fuse/.env.example`). Groq is needed for scripts and Orpheus voices.
+
+Run the UI (two shells): `fuse\start_backend.bat`, then `cd fuse/frontend && npm install && npm run dev`, and open http://localhost:5173. Fuse's own docs are in [fuse/README.md](fuse/README.md), [fuse/SYSTEM.md](fuse/SYSTEM.md) and [fuse/BRANDS.md](fuse/BRANDS.md).
+
 ## Data
 
 ```bash
@@ -56,6 +77,8 @@ data/       download script; raw/ is gitignored
 features/   beat, motion (CLIP embeddings: TODO) extractors -> features/cache/
 rewards/    one file per reward, weighted sum, TRL GRPOTrainer adapter
 prompts/    prompt builder (visible fields only)
-tests/      reward unit tests, prompt-leakage guard, feature tests
+tests/      reward unit tests, prompt-leakage guard, feature tests, tool registry
+agent_tools/ tool registry (OpenAI/Qwen function-calling schemas) and the fuse_* tools
+fuse/       vendored Fuse app: FastAPI backend + React UI; outputs land in fuse/backend/outputs/
 train/ eval/ rater_app/ notebooks/   not started
 ```

@@ -1,0 +1,19 @@
+{
+  "label": "Raw UGC",
+  "description": "Looks shot on a phone by a customer. Hard cuts only, and the stills drift sideways like a hand-held phone rather than zooming. Reach for it for testimonials, reviews and anything that has to read as honest rather than produced.",
+  "transitions": {
+    "*": "cut"
+  },
+  "motions": [
+    "hold",
+    "pan_left",
+    "pan_right"
+  ],
+  "copy": [
+    "First person, spoken out loud, like talking straight to the camera.",
+    "Contractions and plain words. No marketing language at all.",
+    "Admit one small flaw or doubt before the payoff; it is what makes it believable."
+  ],
+  "rights_confirmed": false,
+  "ip": false
+}

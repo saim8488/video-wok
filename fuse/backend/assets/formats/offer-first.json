@@ -1,0 +1,36 @@
+{
+  "id": "offer-first",
+  "label": "Offer first",
+  "description": "The price is the hook. Everything after it is justification, which means a cutdown loses the argument and keeps the offer — the opposite of every other format here, and the reason to reach for it when the deal is the news.",
+  "roles": [
+    {
+      "id": "offer",
+      "templates": ["price_slash", "product_callout"],
+      "bg": "broll", "fg": "product", "weight": 1.1, "motion": "push_in",
+      "transition_out": "dip_to_black"
+    },
+    {
+      "id": "why",
+      "templates": ["stat_card", "bullet_build", "comparison"],
+      "bg": "broll", "weight": 1.2, "min": 1, "max": 3,
+      "transition_out": "push_up"
+    },
+    {
+      "id": "proof",
+      "templates": ["quote_card"],
+      "bg": "broll", "weight": 1.0, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "recap",
+      "templates": ["product_callout", "price_slash"],
+      "bg": "broll", "fg": "product", "weight": 1.0, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 0.9
+    }
+  ]
+}

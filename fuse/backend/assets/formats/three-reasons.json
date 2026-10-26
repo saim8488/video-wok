@@ -1,0 +1,30 @@
+{
+  "id": "three-reasons",
+  "label": "N reasons",
+  "description": "Listicle. A counted hook, then one beat per reason, then the sign-off. Stretches from two reasons to five without changing shape.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam"],
+      "bg": "broll", "weight": 0.9, "motion": "push_in",
+      "transition_out": "whip_left"
+    },
+    {
+      "id": "reason",
+      "templates": ["stat_card", "bullet_build", "product_callout"],
+      "bg": "broll", "weight": 1.0, "min": 2, "max": 5,
+      "transition_out": "whip_right"
+    },
+    {
+      "id": "recap",
+      "templates": ["ranked_list", "bullet_build"],
+      "bg": "none", "weight": 1.2, "min": 0, "max": 1,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 1.0
+    }
+  ]
+}

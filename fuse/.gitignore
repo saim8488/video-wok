@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.env
+venv/
+env/
+.venv/
+miniconda3/
+
+# Node / Frontend
+**/node_modules/
+frontend/dist/
+frontend/.eslintcache
+
+# Project specific
+.cache/
+backend/assets/voices/*.wav
+backend/assets/presets/**/*.mp4
+backend/outputs/
+# A client's BrandKit is the client's. The folder ships so the pipeline has
+# somewhere to discover kits; nothing inside it belongs in the repo.
+backend/assets/brands/*
+!backend/assets/brands/.gitkeep
+# Fixture packs `brand_pack_demo.py` writes beside the shipped ones and removes in
+# a `finally`. Ignored so a run that crashed cannot leave one in a commit.
+backend/assets/packs/_demo_*
+!backend/assets/voices/.gitkeep
+!backend/assets/presets/.gitkeep
+video-creation/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+.omc
+# Generated voice previews (recreate with backend/scripts/generate_voice_samples.py)
+backend/assets/voice_samples/*.wav
+!backend/assets/voice_samples/.gitkeep
+
+# Claude Code local config. `.claude/` is genuinely per-machine — settings,
+# local permissions. CLAUDE.md is not: it is the project's engineering notes,
+# and BRANDS.md and SYSTEM.md both point at it for the traps that cost real
+# debugging time. Those pointers led somewhere untracked until it shipped.
+.claude/
+
+# Generated caption previews + clip thumbnails (recreate with backend/scripts/generate_caption_previews.py / on first clip-browser request)
+backend/assets/caption_previews/*.mp4
+backend/assets/presets/**/.thumbs/

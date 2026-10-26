@@ -1,0 +1,36 @@
+{
+  "id": "countdown",
+  "label": "Countdown",
+  "description": "Show the whole list first, then spend a beat on each entry. The list beat is what makes it a countdown rather than a listicle — the viewer knows how far there is to go.",
+  "roles": [
+    {
+      "id": "hook",
+      "templates": ["hook_slam"],
+      "bg": "broll", "weight": 0.9, "motion": "push_in",
+      "transition_out": "dip_to_black"
+    },
+    {
+      "id": "list",
+      "templates": ["ranked_list"],
+      "bg": "none", "weight": 1.3,
+      "transition_out": "push_up"
+    },
+    {
+      "id": "entry",
+      "templates": ["stat_card", "quote_card", "comparison"],
+      "bg": "broll", "weight": 1.0, "min": 1, "max": 4,
+      "transition_out": "whip_right"
+    },
+    {
+      "id": "winner",
+      "templates": ["product_callout", "price_slash"],
+      "bg": "broll", "fg": "product", "weight": 1.2,
+      "transition_out": "fade"
+    },
+    {
+      "id": "signoff",
+      "templates": ["logo_sting"],
+      "bg": "none", "fg": "logo", "weight": 0.9, "min": 0, "max": 1
+    }
+  ]
+}
