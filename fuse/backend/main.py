@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
 from config import OUTPUTS_DIR, ASSETS_DIR
-from routers import script, audio, video, align, compose, progress, brand
+from routers import script, audio, video, align, compose, progress, captions
 from services import tts_service
 
 
@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Fuse API",
+    title="video-wok API",
     version="1.0.0",
     description="AI-powered short-form video generation pipeline",
     lifespan=lifespan,
@@ -40,11 +40,10 @@ app.include_router(video.router,   prefix="/api/video",   tags=["Video"])
 app.include_router(align.router,   prefix="/api/align",   tags=["Align"])
 app.include_router(compose.router, prefix="/api/compose", tags=["Compose"])
 app.include_router(progress.router, prefix="/api/progress", tags=["Progress"])
-# The brand lane keeps its own package and shares no services with Studio;
-# one more router is the whole of its footprint here.
-app.include_router(brand.router, prefix="/api/brand", tags=["Brand"])
+# Caption a video you already have: its own job kind, sharing compose's exports.
+app.include_router(captions.router, prefix="/api/captions", tags=["Captions"])
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "Fuse API v1.0.0"}
+    return {"status": "ok", "service": "video-wok API v1.0.0"}

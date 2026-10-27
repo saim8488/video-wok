@@ -34,8 +34,6 @@ What it asserts:
 - **Every candidate loads with zero repairs and no lint errors.**
 - **A slow generate finishing late does not sweep a newer line-up**, which
   was found by clicking in the app and is forced here with a stub that sleeps.
-- **The router refuses by name**: an unknown axis, an unknown preset, a key that
-  is not a key.
 
     .venv\\python.exe backend\\scripts\\brand_directions_demo.py
     .venv\\python.exe backend\\scripts\\brand_directions_demo.py --keep-kit
@@ -527,46 +525,6 @@ def check_race() -> list[str]:
     return bad
 
 
-def check_router(job) -> list[str]:
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from routers import brand as brand_router
-
-    bad: list[str] = []
-    app = FastAPI()
-    app.include_router(brand_router.router, prefix="/api/brand")
-    client = TestClient(app)
-    base = f"/api/brand/jobs/{job.id}/gallery"
-
-    r = client.post(base, json={"count": 4, "axes": ["trend", "backgrounds"]})
-    if r.status_code != 400 or "backgrounds" not in r.text:
-        bad.append(f"an unknown axis was not refused by name: {r.status_code} {r.text[:160]}")
-    r = client.post(base, json={"mode": "wild"})
-    if r.status_code != 400 or "wild" not in r.text:
-        bad.append(f"an unknown preset was not refused by name: {r.status_code}")
-    r = client.post(base, json={"base": "not-a-key"})
-    if r.status_code != 400:
-        bad.append(f"an unknown base was not refused: {r.status_code}")
-    r = client.get(f"{base}/..%2F..%2Fsheet/clip.mp4")
-    if r.status_code not in (400, 404):
-        bad.append(f"a path-shaped key reached the clip endpoint: {r.status_code}")
-
-    r = client.post(base, json={"count": 4, "axes": ["plates", "trend"]})
-    if r.status_code != 200:
-        return bad + [f"POST gallery with axes: {r.status_code} {r.text[:200]}"]
-    body = r.json()
-    if body["axes"] != ["trend", "plates"]:
-        bad.append(f"axes did not come back in canonical order: {body['axes']}")
-    other = next(c for c in body["candidates"] if not c["current"])
-    for key in ("letter", "trend", "cuts", "direction", "differences", "key"):
-        if key not in other:
-            bad.append(f"a candidate tile has no {key!r}")
-    r = client.post(f"{base}/{other['key']}/adopt")
-    if r.status_code != 200 or not r.json().get("changed"):
-        bad.append(f"adopt by key through the router: {r.status_code}")
-    return bad
-
-
 # ── Review page ─────────────────────────────────────────────────────────────
 
 def _tiles(job, result: dict, tag: str) -> list[dict]:
@@ -672,7 +630,6 @@ def run() -> tuple[list[str], list[dict]]:
                      "tiles": _tiles(structure["job"], structure["result"], "structure")})
 
     failures += check_race()
-    failures += check_router(job)
     return failures, sections
 
 

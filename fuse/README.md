@@ -21,7 +21,7 @@ There are **two pipelines**, deliberately kept separate:
 🗺️ **UX overhaul plan and status → [ROADMAP.md](ROADMAP.md)** (observations, decisions, phase checklist).
 🎨 **The brand pipeline → [BRANDS.md](BRANDS.md)** (phase plan, schema, the model-facing contract).
 
-Everything below is Studio setup. The brand pipeline needs **no additional setup at all** — switch the sidebar from Studio to Brand once the app is running, and see [its section](#-the-brand-pipeline) at the end.
+Everything below is Studio setup. In video-wok the brand pipeline has no UI: it is reachable only through the `fuse_brand_*` agent tools (see [its section](#-the-brand-pipeline) at the end).
 
 ---
 
@@ -262,6 +262,9 @@ cutdown may lose and raising `max` on the ones that should stretch. It says so i
 the notes.
 
 ### Using it from the app
+
+> **Not in video-wok:** the Brand UI and its HTTP routes were not ported. This
+> section describes the original Fuse app.
 
 Start the backend and frontend as normal and switch the sidebar from **Studio**
 to **Brand**. Three steps, the middle one with two faces:

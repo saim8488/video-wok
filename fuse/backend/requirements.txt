@@ -9,5 +9,6 @@ python-multipart>=0.0.9
 aiofiles>=22.1.0
 imageio-ffmpeg>=0.5.1   # static FFmpeg with libass — needed for ASS caption burning
 num2words>=0.5.13        # digits-in-captions: expands "1969" to spoken words for TTS/alignment
-av>=12.0                 # brand lane: decodes client clips for video backdrops (brand/clip.py)
+av>=12.0                 # brand lane: decodes client clips for video backdrops (brand/clip.py); also probes uploads
+Pillow>=10.0             # uploaded photos: EXIF rotation, blurred-fill composites, thumbnails
 manim>=0.20.1            # explainer scenes; CPU/cairo only, writes mp4 via PyAV (no ffmpeg subprocess)

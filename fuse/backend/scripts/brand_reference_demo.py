@@ -28,8 +28,7 @@ Then the half that needs no pixels: the label filter is the one door both the
 model and the operator come through, so a hostile reply is sent down both paths
 and has to come back identical, with every refusal named; the vision call is
 exercised end to end against a stubbed model, so its prompt and its payload are
-checked without a key; the four endpoints are called through the router; and
-the derived format is held to the same contract as a saved video — zero loader
+checked without a key; and the derived format is held to the same contract as a saved video — zero loader
 notes, a clean cast against a real kit, each role's share of the runtime
 reproduced, and **nothing of the reference in the file**, checked as text.
 
@@ -673,66 +672,6 @@ def check_own_render(tmp: Path, *, live: bool) -> tuple[list[str], dict]:
                       "live": live_line}
 
 
-def check_api(source: Path, tmp: Path) -> tuple[list[str], list[str]]:
-    """The HTTP surface, through the router itself. Returns (failures, ref ids made).
-
-    Only the brand router is mounted, so this does not load the Studio lane's
-    models to test four endpoints.
-    """
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from routers import brand as brand_router
-
-    app = FastAPI()
-    app.include_router(brand_router.router, prefix="/api/brand")
-    client = TestClient(app)
-    failures: list[str] = []
-    made: list[str] = []
-
-    before = set(extract.REFERENCES_DIR.glob("_incoming/*"))
-    with source.open("rb") as fh:
-        r = client.post("/api/brand/references", files={"file": ("reel.mp4", fh, "video/mp4")})
-    if r.status_code != 200:
-        return [f"api: upload answered {r.status_code}: {r.text[:200]}"], made
-    state = r.json()
-    made.append(state["id"])
-    if set(extract.REFERENCES_DIR.glob("_incoming/*")) - before:
-        failures.append("api: the upload left a file in _incoming")
-    for key in ("reading", "labels", "sheet_url", "frames", "choices", "ai"):
-        if key not in state:
-            failures.append(f"api: the reference state has no {key!r}")
-    if sorted(state.get("choices", {}).get("bg", [])) != sorted(formats.BG_SOURCES):
-        failures.append("api: the panel is offered backdrop pools the filter does not accept")
-
-    rid = state["id"]
-    slug = f"{SLUG_PREFIX}-api"
-    r = client.post(f"/api/brand/references/{rid}/derive", json={"slug": slug, "dry_run": True})
-    if r.status_code != 200 or r.json().get("saved") or (formats.FORMATS_DIR / f"{slug}.json").exists():
-        failures.append(f"api: a dry-run derive answered {r.status_code} or wrote a file")
-    r = client.post(f"/api/brand/references/{rid}/derive",
-                    json={"slug": slug, "dry_run": True,
-                          "labels": {"beats": [{"beat": 1, "role": "hook", "shape": "nope"}]}})
-    notes = r.json().get("label_notes", []) if r.status_code == 200 else []
-    if not any("'nope' is not a template" in n for n in notes):
-        failures.append("api: an operator's bad shape was not refused by name through the API")
-    for path, want in ((f"/api/brand/references/{rid}/derive", 400),
-                       ("/api/brand/references/../../etc", 404),
-                       ("/api/brand/references/0123456789ab", 404)):
-        r = (client.post(path, json={"slug": "../evil", "dry_run": True})
-             if path.endswith("derive") else client.get(path))
-        if r.status_code != want:
-            failures.append(f"api: {path} answered {r.status_code}, expected {want}")
-    junk = tmp / "junk.mp4"
-    junk.write_bytes(b"not a video")
-    with junk.open("rb") as fh:
-        r = client.post("/api/brand/references", files={"file": ("junk.mp4", fh, "video/mp4")})
-    if r.status_code != 400:
-        failures.append(f"api: an unreadable upload answered {r.status_code}, expected 400")
-    if set(extract.REFERENCES_DIR.glob("_incoming/*")) - before:
-        failures.append("api: a failed upload left its file in _incoming")
-    return failures, made
-
-
 def check_refusals(tmp: Path) -> list[str]:
     """What cannot be measured is refused by name, and the upload still goes."""
     failures: list[str] = []
@@ -903,9 +842,6 @@ def main() -> int:
                                    "doc": own["doc"], "notes": own["notes"]})
 
         failures += check_refusals(tmp)
-        api_failures, made = check_api(source, tmp)
-        failures += api_failures
-        refs += made
 
         if args.live:
             try:

@@ -5,27 +5,34 @@ import TopicInput     from './components/TopicInput'
 import ScriptReview   from './components/ScriptReview'
 import VoiceSelector  from './components/VoiceSelector'
 import VideoSelector  from './components/VideoSelector'
-import CaptionPicker  from './components/CaptionPicker'
-import RenderProgress from './components/RenderProgress'
-import BrandLane      from './components/brand/BrandLane'
-import BrandNav       from './components/brand/BrandNav'
+import StylePanel, { CAPTION_STYLES, DEFAULT_CAPTION_OPTS, DEFAULT_MUSIC } from './components/StylePanel'
+import ExportPanel    from './components/ExportPanel'
+import CaptionLane, { CAPTION_STEPS } from './components/captions/CaptionLane'
 
-const STORAGE_KEY = 'fuse_session'
+const STORAGE_KEY = 'videowok_session'
 
 const STEPS = [
   { id: 1, label: 'Topic'    },
   { id: 2, label: 'Script'   },
   { id: 3, label: 'Voice'    },
-  { id: 4, label: 'Video'    },
-  { id: 5, label: 'Captions' },
-  { id: 6, label: 'Render'   },
+  { id: 4, label: 'Visuals'  },
+  { id: 5, label: 'Captions & music' },
+  { id: 6, label: 'Export'   },
 ]
 
-// The two lanes are separate pipelines, not two entry points to one wizard:
-// Studio is topic -> narrated 9:16, brand is a client's assets -> branded
-// short-form at any ratio. Sharing the shell is the whole of what they share,
-// which mirrors `backend/brand/` sharing only `config` with `services/`.
-// Studio keeps its six steps; the Brand lane has pages (Phase 13, `BrandNav`).
+// Two lanes, two separate jobs: Studio makes a video from a topic, the caption
+// lane captions a video the person already has. Each keeps its own state so
+// switching never loses work. (Fuse's Brand lane was not ported to video-wok:
+// its backend package is vendored, but there is no UI for it here.)
+const LANES = [
+  { id: 'studio',   label: 'Create a video',  icon: 'zap',      title: 'Topic in, narrated 9:16 video out' },
+  { id: 'captions', label: 'Caption a video', icon: 'captions', title: 'Add captions to a video you already have' },
+]
+
+const CAP_INITIAL = {
+  step: 'upload', maxStep: 0, job: null, language: 'auto',
+  captionStyle: 'hormozi', captionOpts: DEFAULT_CAPTION_OPTS, musicOpts: DEFAULT_MUSIC, final: null,
+}
 
 const INITIAL = {
   step:          1,
@@ -44,22 +51,13 @@ const INITIAL = {
   audioDuration: null,
   backgroundUrl: null,
   captionStyle:  'hormozi',
-  captionOpts:   { position: 'bottom', size: 'normal', highlight: null },
+  captionOpts:   DEFAULT_CAPTION_OPTS,
+  musicOpts:     DEFAULT_MUSIC,
   final:         null,   // { final_url, size_mb, duration } — survives navigation
   quick:         null,   // { topic, length, tone } while Quick Generate runs (not persisted)
   lane:          'studio',
-  // The brand lane's own state, kept beside Studio's rather than merged into it.
-  // `state` is the whole job document as the backend last answered with it; it is
-  // never patched locally, because one beat edit moves the lint report, the total
-  // duration and every later beat's start time.
-  brandPage:     'home', // home | videos | brands | brief | directions | editor | export
-  brandSlug:     '',     // the brand every Brand Studio page works on
-  brandSheet:    null,   // the brief as typed, so returning to it is not retyping
-  brandState:    null,
+  cap:           CAP_INITIAL,   // the caption lane's job
 }
-
-// Sessions saved before Phase 13 carry a wizard step rather than a page.
-const PAGE_FOR_STEP = { 1: 'brief', 2: 'editor', 3: 'export' }
 
 // sessionStorage, not localStorage: a refresh or a back-navigation should resume
 // the job in progress, but closing the tab should end the session. localStorage
@@ -71,10 +69,7 @@ function loadSaved() {
     if (!raw) return INITIAL
     const saved = JSON.parse(raw)
     // Only resume real in-progress jobs — in either lane.
-    if (saved.lane === 'brand') {
-      const page = saved.brandPage || PAGE_FOR_STEP[saved.brandStep] || 'home'
-      return { ...INITIAL, ...saved, brandPage: page }
-    }
+    if (saved.lane === 'captions') return { ...INITIAL, ...saved, cap: { ...CAP_INITIAL, ...saved.cap } }
     if (!saved.jobId || saved.step <= 1) return INITIAL
     return { ...INITIAL, ...saved }
   } catch {
@@ -84,18 +79,18 @@ function loadSaved() {
 
 export default function App() {
   const [s, setS] = useState(loadSaved)
-  const [theme, setTheme] = useState(() => localStorage.getItem('fuse_theme') || 'dark')
+  const [theme, setTheme] = useState(() => localStorage.getItem('videowok_theme') || 'dark')
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    try { localStorage.setItem('fuse_theme', theme) } catch { /* ignore */ }
+    try { localStorage.setItem('videowok_theme', theme) } catch { /* ignore */ }
   }, [theme])
 
   // Persist after every change so a refresh (or coming back later) resumes the job.
   // `quick` stays out — reloading mid-run must not silently restart the pipeline.
   useEffect(() => {
     try {
-      if (s.jobId || s.brandState || s.lane === 'brand')
+      if (s.jobId || s.cap?.job)
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...s, quick: null }))
     } catch { /* storage full/blocked — resume is best-effort */ }
   }, [s])
@@ -107,11 +102,16 @@ export default function App() {
   })
 
   // Start Over clears the lane you are in and leaves you in it. Dropping the user
-  // back into Studio because they finished a brand job would be the app deciding
-  // which pipeline they meant.
+  // back into Studio because they finished a caption job would be the app
+  // deciding which pipeline they meant.
   const reset = () => {
     try { sessionStorage.removeItem(STORAGE_KEY) } catch { /* ignore */ }
-    setS(prev => ({ ...INITIAL, lane: prev.lane }))
+    setS(prev => ({ ...INITIAL, lane: prev.lane, ...(prev.lane === 'captions' ? {} : { cap: prev.cap }) }))
+  }
+  // Asked only when there is something to lose; the files stay in outputs/.
+  const confirmReset = () => {
+    const busy = s.lane === 'captions' ? !!s.cap.job : s.step > 1
+    if (!busy || window.confirm('Start over? This leaves the current video (its files stay on disk).')) reset()
   }
 
   // Navigate back to any previously reached step (looking around changes nothing;
@@ -120,11 +120,9 @@ export default function App() {
     if (step <= s.maxStep && step !== s.step) setS(prev => ({ ...prev, step }))
   }
 
-  const isBrand = s.lane === 'brand'
-  // Bumped whenever a kit is created or changed, so the sidebar's brand list
-  // and counts refetch. Not persisted: it only orders refreshes in this tab.
-  const [kitsVersion, setKitsVersion] = useState(0)
-  const setBrandPage = (brandPage) => setS(prev => ({ ...prev, brandPage }))
+  const isCaptions = s.lane === 'captions'
+  const setCap = (fn) => setS(prev => ({ ...prev, cap: typeof fn === 'function' ? fn(prev.cap) : fn }))
+  const styleLabel = (id) => CAPTION_STYLES.find(x => x.id === id)?.label || id
 
   // ── Step handlers ────────────────────────────────────────────────────────
 
@@ -231,6 +229,46 @@ export default function App() {
     final: null,
   }))
 
+  const onMusicOpts = (m) => setS(prev => ({ ...prev, musicOpts: m, final: null }))
+
+  // One line under each step saying what was chosen there, so the sidebar
+  // doubles as a summary of the job instead of a list of numbers.
+  const studioSub = {
+    1: s.topic,
+    2: s.wordCount ? `${s.wordCount} words` : '',
+    3: s.audioDuration ? `${Math.round(s.audioDuration)}s narration` : '',
+    4: s.backgroundUrl ? 'Background ready' : '',
+    5: s.maxStep >= 5 ? styleLabel(s.captionStyle) : '',
+    6: s.final ? 'Rendered' : '',
+  }
+  const cap = s.cap
+  const capAt = CAPTION_STEPS.findIndex(x => x.id === cap.step)
+  const capSub = {
+    upload:     cap.job?.filename,
+    transcript: cap.job?.language ? `Language: ${cap.job.language}` : '',
+    style:      cap.maxStep >= 2 ? styleLabel(cap.captionStyle) : '',
+    export:     cap.final ? 'Rendered' : '',
+  }
+  const wide = isCaptions ? cap.step !== 'upload' : s.step >= 5
+
+  const stepButton = ({ key, num, label, sub, isDone, isActive, clickable, onClick }) => (
+    <button
+      key={key}
+      className={`side-step ${isDone ? 'done' : ''} ${isActive ? 'active' : ''} ${clickable ? 'clickable' : ''}`}
+      onClick={() => clickable && onClick()}
+      title={clickable ? `Go to ${label}` : undefined}
+      aria-current={isActive ? 'step' : undefined}
+    >
+      <span className="side-step-num">
+        {isDone ? <Icon name="check" size={11} strokeWidth={3} /> : num}
+      </span>
+      <span className="side-step-text side-label">
+        <span>{label}</span>
+        {sub && <span className="side-step-sub" title={sub}>{sub}</span>}
+      </span>
+    </button>
+  )
+
   return (
     <div className="shell">
       {/* ── Sidebar ── */}
@@ -238,62 +276,54 @@ export default function App() {
         <div>
           <div className="logo">
             <Icon name="zap" size={18} strokeWidth={2.2} />
-            Fuse
+            video-wok
           </div>
-          <div className="logo-sub">AI Video Pipeline</div>
+          <div className="logo-sub">Short-form studio</div>
         </div>
 
         {!s.quick && (
-          <div className="lane-switch">
-            {[['studio', 'Studio', 'zap'], ['brand', 'Brand', 'tag']].map(([id, label, icon]) => (
+          <nav className="mode-nav" aria-label="What do you want to do?">
+            {LANES.map(l => (
               <button
-                key={id}
-                className={`lane-tab ${s.lane === id ? 'active' : ''}`}
-                onClick={() => setS(prev => ({ ...prev, lane: id }))}
+                key={l.id}
+                className={`mode-btn ${s.lane === l.id ? 'active' : ''}`}
+                onClick={() => setS(prev => ({ ...prev, lane: l.id }))}
+                title={l.title}
+                aria-current={s.lane === l.id ? 'page' : undefined}
               >
-                <Icon name={icon} size={13} /> {label}
+                <Icon name={l.icon} size={15} /> <span className="mode-label">{l.label}</span>
               </button>
             ))}
-          </div>
+          </nav>
         )}
 
-        {isBrand ? (
-          <BrandNav
-            page={s.brandPage} setPage={setBrandPage}
-            brand={s.brandSlug} setBrand={(brandSlug) => setS(prev => ({ ...prev, brandSlug }))}
-            state={s.brandState} kitsVersion={kitsVersion}
-            onCloseVideo={() => setS(prev => ({ ...prev, brandState: null, brandPage: 'home' }))}
-          />
+        {isCaptions ? (
+          <nav className="side-steps" aria-label="Steps">
+            <div className="nav-heading">Steps</div>
+            {CAPTION_STEPS.map((step, i) => stepButton({
+              key: step.id, num: i + 1, label: step.label, sub: capSub[step.id],
+              isDone: capAt > i, isActive: capAt === i,
+              clickable: capAt !== i && !!cap.job && i <= cap.maxStep,
+              onClick: () => setCap(c => ({ ...c, step: step.id })),
+            }))}
+          </nav>
         ) : (
-        <nav className="side-steps">
-          {STEPS.map(step => {
-            const at = s.step
-            const isDone   = at > step.id
-            const isActive = at === step.id
-            // Studio's steps stay gated by `maxStep` because its artifacts are
-            // produced in sequence.
-            const clickable = !s.quick && !isActive && step.id <= s.maxStep
-            return (
-              <button
-                key={step.id}
-                className={`side-step ${isDone ? 'done' : ''} ${isActive ? 'active' : ''} ${clickable ? 'clickable' : ''}`}
-                onClick={() => clickable && goTo(step.id)}
-                title={clickable ? `Go to ${step.label}` : undefined}
-              >
-                <span className="side-step-num">
-                  {isDone ? <Icon name="check" size={11} strokeWidth={3} /> : step.id}
-                </span>
-                <span className="side-label">{step.label}</span>
-              </button>
-            )
-          })}
-        </nav>
+          <nav className="side-steps" aria-label="Steps">
+            <div className="nav-heading">Steps</div>
+            {STEPS.map(step => stepButton({
+              key: step.id, num: step.id, label: step.label, sub: studioSub[step.id],
+              isDone: s.step > step.id, isActive: s.step === step.id,
+              // Studio's steps stay gated by `maxStep`: its artifacts are made in sequence
+              clickable: !s.quick && s.step !== step.id && step.id <= s.maxStep,
+              onClick: () => goTo(step.id),
+            }))}
+          </nav>
         )}
 
         <div className="sidebar-footer">
-          {!isBrand && s.step > 1 && !s.quick && (
-            <button className="btn btn-ghost btn-sm" onClick={reset} style={{ justifyContent: 'flex-start' }}>
-              <Icon name="x" size={13} /> Start Over
+          {!s.quick && (isCaptions ? !!cap.job : s.step > 1) && (
+            <button className="btn btn-ghost btn-sm" onClick={confirmReset} style={{ justifyContent: 'flex-start' }}>
+              <Icon name="x" size={13} /> Start over
             </button>
           )}
           <button
@@ -308,17 +338,9 @@ export default function App() {
 
       {/* ── Main ── */}
       <main className="main-area">
-        <div className={`content ${isBrand ? 'content-wide content-studio' : ''}`}>
-        {isBrand ? (
-          <BrandLane
-            page={s.brandPage} setPage={setBrandPage}
-            brand={s.brandSlug} setBrand={(brandSlug) => setS(prev => ({ ...prev, brandSlug }))}
-            onKitsChanged={() => setKitsVersion(v => v + 1)}
-            sheet={s.brandSheet}
-            setSheet={(brandSheet) => setS(prev => ({ ...prev, brandSheet }))}
-            state={s.brandState}
-            setState={(brandState) => setS(prev => ({ ...prev, brandState }))}
-          />
+        <div className={`content ${wide ? 'content-split' : ''}`}>
+        {isCaptions ? (
+          <CaptionLane cap={cap} setCap={setCap} onReset={confirmReset} />
         ) : s.quick ? (
           <QuickGenerate
             topic={s.quick.topic}
@@ -376,24 +398,35 @@ export default function App() {
         )}
 
         {s.step === 5 && (
-          <CaptionPicker
+          <StylePanel
+            eyebrow="Step 5 · Captions & music"
+            jobId={s.jobId}
+            duration={s.audioDuration}
             captionStyle={s.captionStyle}
             setCaptionStyle={onCaptionStyle}
             captionOpts={s.captionOpts}
             setCaptionOpts={onCaptionOpts}
+            musicOpts={s.musicOpts}
+            setMusicOpts={onMusicOpts}
+            onBack={() => goTo(4)}
             onContinue={onCaptionContinue}
           />
         )}
 
         {s.step === 6 && (
-          <RenderProgress
+          <ExportPanel
+            eyebrow="Step 6 · Export"
             jobId={s.jobId}
+            duration={s.audioDuration}
+            total={s.audioDuration ? s.audioDuration + 1.5 : null}
+            baseName={(s.topic || 'video-wok').replace(/[^\w-]+/g, '_').slice(0, 40) || 'video-wok'}
             captionStyle={s.captionStyle}
             captionOpts={s.captionOpts}
-            duration={s.audioDuration}
+            musicOpts={s.musicOpts}
             initialResult={s.final}
             onRendered={(data) => upd({ final: data })}
-            onReset={reset}
+            onBack={() => goTo(5)}
+            onReset={confirmReset}
           />
         )}
         </>

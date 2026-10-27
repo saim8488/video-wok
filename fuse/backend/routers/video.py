@@ -1,11 +1,11 @@
 import json
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
 from config import OUTPUTS_DIR
 from services import (
     beat_service, groq_service, image_service, kling_service, manim_service,
-    preset_service,
+    media_service, preset_service,
 )
 
 router = APIRouter()
@@ -194,3 +194,67 @@ def generate_kling(req: KlingRequest):
         raise HTTPException(status_code=500, detail=f"Kling error: {str(e)}")
 
     return VideoResponse(background_url=result["background_url"])
+
+
+# ── Your own photos and clips ────────────────────────────────────────────────
+
+class MediaOrderItem(BaseModel):
+    id:      str
+    seconds: float | None = None    # None = clips play their length, photos share the rest
+
+
+class MediaBuildRequest(BaseModel):
+    job_id:    str
+    duration:  float
+    items:     list[MediaOrderItem]
+    fit:       str  = "cover"        # "cover" (crop to fill) | "blur" (whole frame, blurred fill)
+    ken_burns: bool = True
+
+
+@router.get("/media/{job_id}")
+def list_media(job_id: str):
+    return {"items": media_service.list_media(job_id)}
+
+
+@router.post("/media/upload")
+async def upload_media(job_id: str = Form(...), files: list[UploadFile] = File(...)):
+    """Add photos/clips to the job. Good files land even when others fail —
+    each failure comes back by name in `errors` rather than failing the batch."""
+    from routers.audio import _save_upload_tmp
+    added, errors = [], []
+    for f in files:
+        tmp = await _save_upload_tmp(f)
+        try:
+            added.append(media_service.add_media(job_id, tmp, f.filename or "upload"))
+        except ValueError as e:
+            errors.append(str(e))
+        finally:
+            tmp.unlink(missing_ok=True)
+    return {"added": added, "errors": errors, "items": media_service.list_media(job_id)}
+
+
+@router.delete("/media/{job_id}/{item_id}")
+def delete_media(job_id: str, item_id: str):
+    try:
+        return {"items": media_service.remove_media(job_id, item_id)}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/media/build", response_model=VideoResponse)
+def build_media(req: MediaBuildRequest):
+    """Step 4 (Free): the user's own photos and clips, in their order, as the background."""
+    try:
+        result = media_service.build_background(
+            req.job_id, req.duration, [i.model_dump() for i in req.items],
+            fit=req.fit, ken_burns=req.ken_burns,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    warnings = None
+    if result["loops"]:
+        warnings = [f"Your media runs {result['sequence_seconds']:.0f}s, shorter than the "
+                    f"narration, so it loops."]
+    return VideoResponse(background_url=result["background_url"], warnings=warnings)

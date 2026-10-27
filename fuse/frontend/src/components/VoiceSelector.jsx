@@ -5,6 +5,7 @@ import {
 } from '../lib/api'
 import ProgressBar from './ProgressBar'
 import Icon from './Icon'
+import { DropZone } from './ui'
 
 export default function VoiceSelector({ jobId, script, initialVoiceId, initialAudioUrl, initialDuration, onComplete }) {
   const [tab, setTab] = useState('voices')   // 'voices' | 'clone' | 'narration'
@@ -154,13 +155,15 @@ export default function VoiceSelector({ jobId, script, initialVoiceId, initialAu
     }
   }
 
-  const handleUploadNarration = async () => {
-    if (!narrationFile) return
+  // Dropping the file IS the go-ahead: upload and align right away
+  const handleUploadNarration = async (file = narrationFile) => {
+    if (!file) return
+    setNarrationFile(file)
     setError(null)
     setNarrationBusy(true)
     setAudioUrl(null)
     try {
-      const res = await uploadNarration(narrationFile, jobId)
+      const res = await uploadNarration(file, jobId)
       setAudioUrl(`${res.audio_url}?t=${Date.now()}`)
       setDuration(res.duration_seconds)
       setAudioSource('uploaded')
@@ -191,6 +194,7 @@ export default function VoiceSelector({ jobId, script, initialVoiceId, initialAu
 
   return (
     <div className="card fade-up">
+      <div className="step-eyebrow">Step 3 · Voice</div>
       <div className="card-title">Choose a voice</div>
       <div className="card-subtitle">
         Play a sample of each voice before choosing. Clone your own from a short clip, or upload finished narration and skip our TTS entirely.
@@ -322,13 +326,15 @@ export default function VoiceSelector({ jobId, script, initialVoiceId, initialAu
                 disabled={cloneBusy}
               />
 
-              <input
+              <DropZone
                 id="clone-file"
-                type="file"
+                compact
+                icon="mic"
                 accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac"
-                onChange={e => setCloneFile(e.target.files?.[0] || null)}
+                onFiles={([f]) => setCloneFile(f)}
                 disabled={cloneBusy}
-                style={{ fontSize: '0.85rem', color: 'var(--text-sub)' }}
+                title={cloneFile ? cloneFile.name : 'Drop a voice recording here'}
+                hint={cloneFile ? 'Click or drop to choose a different file' : 'or click to browse · WAV, MP3, M4A · 8–15 seconds is ideal'}
               />
 
               <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '0.78rem', color: 'var(--text-sub)', cursor: 'pointer' }}>
@@ -404,27 +410,18 @@ export default function VoiceSelector({ jobId, script, initialVoiceId, initialAu
             captions are aligned word-by-word against it, and we'll warn you if they don't match.
           </div>
 
-          <input
-            id="narration-file"
-            type="file"
-            accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac"
-            onChange={e => setNarrationFile(e.target.files?.[0] || null)}
-            disabled={narrationBusy || aligning}
-            style={{ fontSize: '0.85rem', color: 'var(--text-sub)' }}
-          />
-
           {narrationBusy || aligning ? (
             <ProgressBar jobId={jobId} estimate={narrationBusy ? 8 : alignEstimate}
-              label={narrationBusy ? 'Converting your audio…' : 'Aligning words to your audio…'} />
+              label={narrationBusy ? `Converting ${narrationFile?.name || 'your audio'}…` : 'Aligning words to your audio…'} />
           ) : (
-            <button
-              id="upload-narration-btn"
-              className="btn btn-primary btn-full"
-              onClick={handleUploadNarration}
-              disabled={!narrationFile}
-            >
-              <Icon name="headphones" size={15} /> Upload & Align
-            </button>
+            <DropZone
+              id="narration-file"
+              icon="headphones"
+              accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.flac"
+              onFiles={([f]) => handleUploadNarration(f)}
+              title="Drop your narration here"
+              hint="or click to browse · WAV, MP3, M4A — it uploads and aligns straight away"
+            />
           )}
         </div>
       )}
@@ -462,7 +459,7 @@ export default function VoiceSelector({ jobId, script, initialVoiceId, initialAu
             <a
               id="download-audio-btn"
               href={audioUrl}
-              download="fuse_voiceover.wav"
+              download="video-wok_voiceover.wav"
               className="btn btn-outline"
               style={{ textDecoration: 'none' }}
               title="Download the generated audio"

@@ -127,7 +127,6 @@ you find in six months:
 .venv\python.exe backend\scripts\brand_voice_demo.py
 .venv\python.exe backend\scripts\brand_studio_demo.py
 .venv\python.exe backend\scripts\brand_directions_demo.py
-.venv\python.exe backend\scripts\brand_editor_demo.py
 .venv\python.exe backend\scripts\brand_library_demo.py
 ```
 
@@ -3315,7 +3314,6 @@ of them. They prove the backend under the editor did not move. The new one
 proves the editor kept every control:
 
 ```
-.venv\python.exe backend\scripts\brand_editor_demo.py
 ```
 
 A few seconds (2s measured). It must print:

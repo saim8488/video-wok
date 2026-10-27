@@ -122,7 +122,7 @@ def merge_alignment(words: list[dict], token_map: list[dict]) -> list[dict] | No
         span = words[i:i + t["n"]]
         i += t["n"]
         merged.append({
-            "word":  t["display"].upper(),
+            "word":  t["display"],
             "start": span[0]["start"],
             "end":   span[-1]["end"],
         })

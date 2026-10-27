@@ -268,24 +268,28 @@ def make_video(topic: str, voice_id: str, category: str, length: str = "60 secon
 
 
 # ── Brand ───────────────────────────────────────────────────────────────────
+# The Brand lane has no UI or HTTP routes in video-wok; these tools call the
+# vendored `brand` package (fuse/backend/brand/) directly.
 
 
 @tool(
     "fuse_brand_catalog",
-    "List what the Brand lane can cast with: client kits, formats (with the copy each role takes) "
+    "List what the Brand pipeline can cast with: client kits, formats (with the copy each role takes) "
     "and trend packs.",
     group="fuse.brand",
 )
 def brand_catalog() -> dict:
     _backend()
-    from routers import brand
+    from brand import formats, kit, packs
 
-    return {**brand.list_kits(), **brand.list_formats(), **brand.list_packs()}
+    return {"kits": kit.list_kits(),
+            "formats": [f.summary() for f in formats.list_formats()],
+            "packs": packs.catalog()}
 
 
 @tool(
     "fuse_brand_cast",
-    "Cast a brief into a branded video document. `sheet` is the cast sheet the Brand UI sends: "
+    "Cast a brief into a branded video document. `sheet` is a cast sheet: "
     "brand (kit slug), format, ratio, seconds and copy (role -> blocks of template slots); see "
     "fuse/BRANDS.md. Returns the job state: beats, cast notes and lint issues.",
     {"sheet": {"type": "object"}},
@@ -296,7 +300,7 @@ def brand_cast(sheet: dict) -> dict:
     _backend()
     from brand import job as job_mod
 
-    # The endpoint renders a contact sheet too; the agent reads text, so skip the frames.
+    # state() can render a contact sheet too; the agent reads text, so skip the frames.
     return job_mod.create(sheet).state(render_frames=False)
 
 
@@ -310,9 +314,9 @@ def brand_cast(sheet: dict) -> dict:
 )
 def brand_edit(job_id: str, edits: list[dict]) -> dict:
     _backend()
-    from routers import brand
+    from brand import job as job_mod
 
-    return brand.edit_job(job_id, brand.EditRequest(edits=edits))
+    return job_mod.load(job_id).edit(edits)
 
 
 @tool(
@@ -324,6 +328,12 @@ def brand_edit(job_id: str, edits: list[dict]) -> dict:
 )
 def brand_render(job_id: str) -> dict:
     _backend()
-    from routers import brand
+    from brand import job as job_mod
+    from services import progress_service
 
-    return _with_paths(brand.render_job(job_id, brand.RenderRequest()))
+    try:
+        result = job_mod.load(job_id).render(
+            on_progress=lambda stage, pct, msg: progress_service.report(job_id, stage, pct, msg))
+    finally:
+        progress_service.clear(job_id)
+    return _with_paths({**result, "final_url": result["url"]})

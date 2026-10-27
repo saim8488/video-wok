@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { getCategories, getClips, usePresetVideo, generateKlingVideo, generateAIImages, generateManimVideo, getManimAvailability } from '../lib/api'
 import ProgressBar from './ProgressBar'
+import MediaUploader from './MediaUploader'
 import Icon from './Icon'
 
 export default function VideoSelector({ jobId, videoPrompt, script, duration, tone, onComplete }) {
-  const [mode,       setMode]       = useState('free')   // 'free' | 'ai' | 'manim' | 'paid'
+  const [mode,       setMode]       = useState('free')   // 'free' | 'media' | 'ai' | 'manim' | 'paid'
   const [manimAvail, setManimAvail] = useState(null)     // null until probed
   const [categories, setCategories] = useState([])
   const [selected,   setSelected]   = useState(null)
@@ -130,9 +131,11 @@ export default function VideoSelector({ jobId, videoPrompt, script, duration, to
 
   return (
     <div className="card fade-up">
-      <div className="card-title">Choose your background video</div>
+      <div className="step-eyebrow">Step 4 · Visuals</div>
+      <div className="card-title">What plays behind your narration?</div>
       <div className="card-subtitle">
-        Free tier uses our preset clip library. Paid tier generates a custom video via Kling AI.
+        Pick gameplay from the library, use your own photos and clips, or generate visuals.
+        Everything is fitted to your {duration ? `${Math.round(duration)}s ` : ''}narration automatically.
       </div>
 
       {error && <div className="error-banner"><Icon name="alert" size={15} /> {error}</div>}
@@ -144,14 +147,21 @@ export default function VideoSelector({ jobId, videoPrompt, script, duration, to
           className={`tab ${mode === 'free' ? 'active' : ''}`}
           onClick={() => setMode('free')}
         >
-          <Icon name="film" size={14} /> Free — Preset Library
+          <Icon name="film" size={14} /> Clip library
+        </button>
+        <button
+          id="tab-media"
+          className={`tab ${mode === 'media' ? 'active' : ''}`}
+          onClick={() => setMode('media')}
+        >
+          <Icon name="upload" size={14} /> Your photos &amp; clips
         </button>
         <button
           id="tab-ai"
           className={`tab ${mode === 'ai' ? 'active' : ''}`}
           onClick={() => setMode('ai')}
         >
-          <Icon name="image" size={14} /> Free — AI Images (local)
+          <Icon name="image" size={14} /> AI images
         </button>
         {manimAvail?.available && (
           <button
@@ -159,7 +169,7 @@ export default function VideoSelector({ jobId, videoPrompt, script, duration, to
             className={`tab ${mode === 'manim' ? 'active' : ''}`}
             onClick={() => setMode('manim')}
           >
-            <Icon name="zap" size={14} /> Free — Manim Explainer (local)
+            <Icon name="zap" size={14} /> Explainer
           </button>
         )}
         <button
@@ -167,7 +177,7 @@ export default function VideoSelector({ jobId, videoPrompt, script, duration, to
           className={`tab ${mode === 'paid' ? 'active' : ''}`}
           onClick={() => setMode('paid')}
         >
-          <Icon name="sparkles" size={14} /> Paid — Kling AI Generate
+          <Icon name="sparkles" size={14} /> Kling <span className="badge badge-amber" style={{ fontSize: '0.58rem', padding: '1px 5px' }}>paid</span>
         </button>
       </div>
 
@@ -303,6 +313,11 @@ export default function VideoSelector({ jobId, videoPrompt, script, duration, to
             </>
           )}
         </>
+      )}
+
+      {/* YOUR MEDIA: the user's own photos and clips, in their order */}
+      {mode === 'media' && (
+        <MediaUploader jobId={jobId} duration={duration} onComplete={onComplete} />
       )}
 
       {/* AI IMAGES: local SDXL stills, full-frame or split over gameplay */}

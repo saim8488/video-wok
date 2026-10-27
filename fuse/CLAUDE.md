@@ -112,14 +112,13 @@ overlay.py the client's own video, full length, an image tracked onto an
            object; one box per shot (cuts from extract.measure); not a timeline
 ```
 
-`routers/brand.py` is the lane's only footprint outside the package, and
-`frontend/src/components/brand/` is its UI. Since Phase 13 it is a studio:
-`BrandNav` (sidebar) -> Home (composer) / Videos / Brands / Formats / Trends /
-Copy a style / brief, and an open
-video's Directions (workspace) -> Editor (script, player, inspector, timeline:
-`Editor.jsx` + `Inspector.jsx`) -> Export.
-New pages style themselves from `studio.css`, whose classes are all `st-`
-prefixed so they cannot collide with Studio's `.chip` and friends.
+**In video-wok the lane has no UI and no HTTP routes.** Fuse's
+`routers/brand.py` and `frontend/src/components/brand/` were not ported and have
+been deleted; the package stays because `agent_tools/fuse.py`'s `fuse_brand_*`
+tools call it directly (`kit`, `formats`, `packs`, `job`). The gates below no
+longer include their endpoint checks, and `brand_editor_demo.py` (which read the
+editor's source) is gone. Where a gate's notes below mention endpoints, the
+browser or the UI, that part described Fuse and no longer applies.
 
 Harness (all regenerate into `backend/outputs/`, which is gitignored):
 
@@ -140,7 +139,6 @@ Harness (all regenerate into `backend/outputs/`, which is gitignored):
 .venv\python.exe backend\scripts\brand_voice_demo.py
 .venv\python.exe backend\scripts\brand_studio_demo.py
 .venv\python.exe backend\scripts\brand_directions_demo.py
-.venv\python.exe backend\scripts\brand_editor_demo.py
 .venv\python.exe backend\scripts\brand_library_demo.py
 .venv\python.exe backend\scripts\brand_sample_kit.py     (builds the sample brand; SDXL, ~7 min once)
 ```
@@ -186,10 +184,7 @@ compared with the quad the plate was built from. It checks that the track
 survives the tag and the cache, that the rendered mark sits where the track says
 *and on the frame the decoder drew*, that a mark on a turning surface turns with
 it, that a nudge means what it says, that a preview is the same mark smaller, and
-that every impossible mark is refused by name. Since Phase 7b it also checks
-browser tagging through the router: a box drawn on the served still is tagged from
-the frame the still *reported* and tracks against ground truth, while the same box
-tagged from frame 0 is measured as far off. Run it after touching `mark.py`,
+that every impossible mark is refused by name. Run it after touching `mark.py`,
 `clip.Decoder.project/shown_time`, `templates._mark_frame`, `critique.apply`'s
 `mark` branch, `tracking.composite` or `ingest.probe_target`.
 
@@ -251,16 +246,6 @@ once per format and then reads its cache; and a slow generate finishing after a
 newer one does not sweep the newer one's candidates. About 80 seconds. Run it after
 touching `gallery.py`, `Job.gallery/adopt/_restructure`, `cast`'s `ties`, a
 trend pack, or the gallery endpoints.
-
-`brand_editor_demo.py` is the thirteenth that **exits non-zero**, and the only
-one that reads frontend source. It requires every `api.*` call, document
-setting, edit key and panel the retired `LightTable.jsx`/`Loupe.jsx` used
-(read from git at `448a14a`, a recorded list as fallback) to appear in
-`Editor.jsx`/`Inspector.jsx`; the overlay boxes in `state.frame` to match the
-canvas and a real template instance at every ratio and every caption band; and
-the voice lane's lead to be where `voice.placements` puts a line. A few
-seconds. Run it after touching either editor file, `Job.state`'s `frame`,
-`narration` or `audio`, or `canvas`'s safe areas.
 
 `brand_library_demo.py` is the fourteenth that **exits non-zero**. Every format
 and pack card must be a clean cast (zero loader repairs) with its stills on

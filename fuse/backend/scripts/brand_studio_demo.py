@@ -27,9 +27,6 @@ Exits non-zero on any failure. Checks:
   loader repairs and no lint errors.
 - **Videos.** A job shows up in the list with a derived title and its
   thumbnail; a job cast against a gate's `_demo` kit does not.
-- **The router** answers all of it, including a multipart upload with one bad
-  file in the batch, and voice samples through a stand-in synthesiser that is
-  called once per voice however often the sample is asked for.
 - **The sample brand**, when it has been built, loads complete: every asset
   usable and health 100.
 
@@ -67,8 +64,6 @@ import brand_format_demo as format_demo                 # noqa: E402
 # a `finally`, like every other gate's kit.
 KIT_NAME = "Gate Studio Roasters"
 KIT_SLUG = "gate-studio-roasters"
-API_NAME = "Gate Studio Api"
-API_SLUG = "gate-studio-api"
 JOB_ID = "gate-studio-job"
 HIDDEN_JOB = "gate-studio-hidden-job"
 SAMPLE = "sample-northbound"
@@ -292,81 +287,6 @@ class _Stub:
                                    for i in range(rate)))
 
 
-def check_router(tmp: Path) -> list[str]:
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from routers import brand as brand_router
-
-    failures: list[str] = []
-    app = FastAPI()
-    app.include_router(brand_router.router, prefix="/api/brand")
-    client = TestClient(app)
-
-    r = client.post("/api/brand/kits", json={"name": API_NAME})
-    if r.status_code != 200 or r.json().get("slug") != API_SLUG:
-        failures.append(f"POST /kits: {r.status_code} {r.text[:200]}")
-    if client.post("/api/brand/kits", json={"name": API_NAME}).status_code != 400:
-        failures.append("POST /kits with a taken name was not a 400")
-
-    files = [("files", ("shelf.jpg", _jpg((1400, 900)), "image/jpeg")),
-             ("files", ("readme.txt", b"x", "text/plain"))]
-    r = client.post(f"/api/brand/kits/{API_SLUG}/assets", files=files)
-    body = r.json() if r.status_code == 200 else {}
-    if r.status_code != 200 or [a["id"] for a in body.get("added", [])] != ["shelf"]:
-        failures.append(f"upload: {r.status_code} {r.text[:300]}")
-    if len(body.get("refused", [])) != 1 or "readme.txt" not in body["refused"][0]["file"]:
-        failures.append("one bad file in an upload batch was not refused on its own")
-    if "health" not in body.get("kit", {}):
-        failures.append("the upload response does not carry the kit's health")
-    if client.post("/api/brand/kits/no-such-kit/assets", files=files[:1]).status_code != 404:
-        failures.append("upload to a missing kit was not a 404")
-
-    r = client.post(f"/api/brand/kits/{API_SLUG}/assets/shelf/move", json={"role": "product"})
-    if r.status_code != 200 or not any(a["id"] == "shelf" and a["role"] == "product"
-                                       for a in r.json()["assets_detail"]):
-        failures.append(f"move: {r.status_code} {r.text[:200]}")
-    r = client.patch(f"/api/brand/kits/{API_SLUG}", json={"tone": ["dry"], "voice": "troy"})
-    if r.status_code != 200 or r.json().get("voice") != "troy":
-        failures.append(f"patch: {r.status_code} {r.text[:200]}")
-    if client.patch(f"/api/brand/kits/{API_SLUG}", json={"voice": "gravel"}).status_code != 400:
-        failures.append("patch with a bad voice was not a 400")
-    r = client.delete(f"/api/brand/kits/{API_SLUG}/assets/shelf")
-    if r.status_code != 200 or r.json()["kit"]["assets_detail"]:
-        failures.append(f"delete: {r.status_code} {r.text[:200]}")
-    if client.delete(f"/api/brand/kits/{API_SLUG}/assets/shelf").status_code != 400:
-        failures.append("removing an asset twice was not a 400")
-
-    r = client.get("/api/brand/jobs")
-    if r.status_code != 200 or not any(j["job_id"] == JOB_ID for j in r.json().get("jobs", [])):
-        failures.append(f"GET /jobs does not list the gate's job: {r.status_code}")
-
-    # Voice samples through a stand-in, cached after the first ask.
-    stub = _Stub()
-    real, voice_mod.SYNTH = voice_mod.SYNTH, stub
-    sample = voice_mod.sample_path("hannah")
-    existed = sample.exists()
-    backup = sample.read_bytes() if existed else None
-    sample.unlink(missing_ok=True)
-    try:
-        for _ in range(2):
-            r = client.post("/api/brand/voices/hannah/sample")
-            if r.status_code != 200 or not r.json().get("sample_url"):
-                failures.append(f"voice sample: {r.status_code} {r.text[:200]}")
-        if stub.calls != 1:
-            failures.append(f"a voice sample was synthesised {stub.calls} times for two asks")
-        if client.post("/api/brand/voices/gravel/sample").status_code != 400:
-            failures.append("a sample for an unknown voice was not a 400")
-        voices = client.get("/api/brand/voices").json()["voices"]
-        if not any(v["id"] == "hannah" and v["sample_url"] for v in voices):
-            failures.append("GET /voices does not report the cached sample")
-    finally:
-        voice_mod.SYNTH = real
-        sample.unlink(missing_ok=True)
-        if backup is not None:
-            sample.write_bytes(backup)
-    return failures
-
-
 def check_sample() -> tuple[list[str], str]:
     if not (kit_mod.BRANDS_DIR / SAMPLE).is_dir():
         return [], "sample brand not built on this machine (run brand_sample_kit.py) - skipped"
@@ -414,8 +334,7 @@ def main() -> int:
               + ", ".join(f"{a.id}->{a.role}" for a in kit.assets.values()))
         for name, check in (("health", lambda: check_health(kit)),
                             ("casts", lambda: check_casts(kit)),
-                            ("videos", lambda: check_videos(kit)),
-                            ("router", lambda: check_router(tmp))):
+                            ("videos", lambda: check_videos(kit))):
             got = guarded(name, check)
             failures += got
             print(f"{name}: {len(got)} failure(s)")
@@ -423,7 +342,7 @@ def main() -> int:
         failures += got
         print(line)
     finally:
-        for slug in (KIT_SLUG, API_SLUG):
+        for slug in (KIT_SLUG,):
             shutil.rmtree(kit_mod.BRANDS_DIR / slug, ignore_errors=True)
         for jid in (JOB_ID, HIDDEN_JOB):
             shutil.rmtree(OUTPUTS_DIR / jid, ignore_errors=True)

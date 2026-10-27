@@ -20,8 +20,6 @@ What it asserts:
   a 1080x1080 file into its own folder and leaves `timeline.json` byte for
   byte; an edit makes that file stale, while switching the video's own ratio
   does not.
-- **The router refuses by name**: an unknown library, format, ratio, or an
-  empty export.
 
     .venv\\python.exe backend\\scripts\\brand_library_demo.py
 
@@ -259,35 +257,6 @@ def check_export(job) -> tuple[list[str], list[str]]:
     return bad, [f"1:1 exported in {took:.1f}s; the document was untouched; an edit staled it, a ratio switch did not"]
 
 
-def check_router(job) -> list[str]:
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from routers import brand as brand_router
-
-    app = FastAPI()
-    app.include_router(brand_router.router, prefix="/api/brand")
-    client = TestClient(app)
-    bad = []
-    if client.get("/api/brand/library/rugs").status_code != 404:
-        bad.append("an unknown library was not a 404")
-    r = client.get("/api/brand/library/formats")
-    if r.status_code != 200 or not r.json().get("formats"):
-        bad.append(f"GET /library/formats: {r.status_code}")
-    if client.get("/api/brand/library/formats/no-such/clip.mp4", follow_redirects=False).status_code != 404:
-        bad.append("a clip of an unknown format was not a 404")
-    r = client.get(f"/api/brand/library/formats/{TEMP_FORMAT}/clip.mp4", follow_redirects=False)
-    if r.status_code != 302:
-        bad.append(f"a cached clip was not a 302: {r.status_code}")
-    if client.get("/api/brand/references").status_code != 200:
-        bad.append("GET /references failed")
-    if client.get(f"/api/brand/jobs/{job.id}/exports").status_code != 200:
-        bad.append("GET /exports failed")
-    r = client.post(f"/api/brand/jobs/{job.id}/exports", json={"ratios": ["21:9"]})
-    if r.status_code != 400 or "21:9" not in r.text:
-        bad.append(f"an unknown export ratio was not refused by name: {r.status_code}")
-    return bad
-
-
 def main() -> int:
     failures: list[str] = []
     shutil.rmtree(job_mod.OUTPUTS_DIR / JOB_ID, ignore_errors=True)
@@ -307,7 +276,6 @@ def main() -> int:
         bad, notes = check_origin(job)
         failures += bad
         print("  origin: " + "; ".join(notes))
-        failures += check_router(job)
     finally:
         for slug in (TEMP_FORMAT, SAVED_FORMAT, REEL_FORMAT):
             (formats_mod.FORMATS_DIR / f"{slug}.json").unlink(missing_ok=True)

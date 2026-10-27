@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
-from services import tts_service
+from services import media_service, tts_service
 
 router = APIRouter()
 
@@ -128,3 +128,29 @@ def generate(req: AudioRequest):
         audio_url=result["audio_url"],
         duration_seconds=result["duration_seconds"],
     )
+
+
+# ── Background music ─────────────────────────────────────────────────────────
+# One track per job, mixed under the narration at render time (volume and
+# ducking are render options, so changing them never needs a re-upload).
+
+@router.get("/music/{job_id}")
+def get_music(job_id: str):
+    return {"music": media_service.music_info(job_id)}
+
+
+@router.post("/music")
+async def upload_music(file: UploadFile = File(...), job_id: str = Form(...)):
+    tmp = await _save_upload_tmp(file)
+    try:
+        return {"music": media_service.save_music(job_id, tmp, file.filename or "music")}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+@router.delete("/music/{job_id}")
+def delete_music(job_id: str):
+    media_service.remove_music(job_id)
+    return {"music": None}

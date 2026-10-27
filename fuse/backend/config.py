@@ -132,4 +132,14 @@ IMAGE_MAX_COUNT     = 20     # ceiling for a 90s script
 SPLIT_TOP_FRACTION  = float(os.getenv("SPLIT_TOP_FRACTION", "0.5"))
 SPLIT_IMAGE_SIZE    = 1024   # square generation size for the split layout
 CAPTION_FONT     = os.getenv("CAPTION_FONT", "Arial Black")   # family name of a font in assets/fonts
+
+# Captioning an uploaded video transcribes it with no script to lean on, so it
+# uses a bigger Whisper than alignment's "base": "small" is the sweet spot on an
+# 8GB card (~1GB fp16). "medium" is more accurate on accents and jargon, and
+# slower; "large-v3" needs most of the card.
+CAPTION_WHISPER_MODEL = os.getenv("CAPTION_WHISPER_MODEL", "small")
+
+# Background music under the narration: default level, and how far it dips
+# while someone is speaking when ducking is on (sidechain compression).
+MUSIC_DEFAULT_VOLUME = 0.25
 # Background categories are discovered by scanning assets/presets/ — see preset_service.py

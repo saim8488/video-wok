@@ -39,7 +39,10 @@ call("fuse_write_script", {"topic": "octopus hearts", "length": "30 seconds"})
 
 Every call returns `{"ok": true, "result": ...}` or `{"ok": false, "error": ...}`. Studio runs `fuse_write_script` → `fuse_narrate` → `fuse_align` → `fuse_background_*` → `fuse_render`, or all of them at once with `fuse_make_video`. Keys go in `fuse/.env` (copy `fuse/.env.example`). Groq is needed for scripts and Orpheus voices.
 
-Run the UI (two shells): `fuse\start_backend.bat`, then `cd fuse/frontend && npm install && npm run dev`, and open http://localhost:5173. Fuse's own docs are in [fuse/README.md](fuse/README.md), [fuse/SYSTEM.md](fuse/SYSTEM.md) and [fuse/BRANDS.md](fuse/BRANDS.md).
+Run the UI (two shells): `fuse\start_backend.bat`, then `cd fuse/frontend && npm install && npm run dev`, and open http://localhost:5173.
+The UI has two modes. **Create a video**: topic, script, voice (or your own narration), visuals (the clip library, AI images, or your own photos and clips), then captions and an optional music bed with auto-ducking, previewed live on your footage. **Caption a video**: upload any video with speech, fix the transcript, style, export.
+Both modes export the captioned MP4, the video without captions, caption files (SRT/VTT/ASS/JSON), and a transparent ProRes 4444 caption overlay for editors.
+Transcribing an uploaded video uses Whisper `small` (set `CAPTION_WHISPER_MODEL` in `fuse/.env` to change it). Fuse's Brand lane is vendored in `fuse/backend/brand/` but has no UI here. Fuse's own docs are in [fuse/README.md](fuse/README.md), [fuse/SYSTEM.md](fuse/SYSTEM.md) and [fuse/BRANDS.md](fuse/BRANDS.md).
 
 ## Data
 

@@ -47,7 +47,15 @@ _POSITIONS = {
 
 _SIZES = {"small": 0.85, "normal": 1.0, "large": 1.15}
 
-DEFAULT_OPTIONS = {"position": "bottom", "size": "normal", "highlight": None}
+# uppercase: timestamps keep the words' own case; the burned-in styles have
+# always been ALL CAPS, so that stays the default and plain-case is opt-in.
+DEFAULT_OPTIONS = {"position": "bottom", "size": "normal", "highlight": None, "uppercase": True}
+
+# Every number above is tuned for Studio's 1080x1920 frame. A captioned upload
+# can be any shape, so build_ass() scales them: type and strokes by the frame's
+# AREA (a landscape 1080p frame keeps the same type size as a vertical one —
+# scaling by height alone made it unreadably small), margins by their own axis.
+BASE_CANVAS = (VIDEO_WIDTH, VIDEO_HEIGHT)
 
 
 def _hex_to_ass(hex_color: str) -> str:
@@ -65,19 +73,26 @@ def _resolve_options(options: dict | None) -> dict:
         opts["size"] = "normal"
     if opts["highlight"] and not str(opts["highlight"]).startswith("#"):
         opts["highlight"] = None
+    opts["uppercase"] = bool(opts.get("uppercase", True))
     return opts
 
 
-def _style_line(style: str, opts: dict) -> str:
+def _style_line(style: str, opts: dict, canvas: tuple[int, int] = BASE_CANVAS) -> str:
     size, primary, secondary, outline_c, back_c, border, outline, shadow = _STYLE_PARAMS[style]
-    fontsize = int(round(size * _SIZES[opts["size"]]))
+    w, h = canvas
+    k = ((w * h) / (BASE_CANVAS[0] * BASE_CANVAS[1])) ** 0.5
+    fontsize = int(round(size * _SIZES[opts["size"]] * k))
     align, margin_v = _POSITIONS[opts["position"]]
+    margin_v = int(round(margin_v * h / BASE_CANVAS[1]))
+    margin_lr = int(round(60 * w / BASE_CANVAS[0]))
+    outline = round(outline * k, 1)
+    shadow = round(shadow * k, 1)
     # Karaoke fills toward PrimaryColour, so the highlight IS the primary there
     if style == "karaoke" and opts["highlight"]:
         primary = _hex_to_ass(opts["highlight"])
     return (
         f"Style: Cap,{CAPTION_FONT},{fontsize},{primary},{secondary},{outline_c},{back_c},"
-        f"-1,0,0,0,100,100,0,0,{border},{outline},{shadow},{align},60,60,{margin_v},1"
+        f"-1,0,0,0,100,100,0,0,{border},{outline},{shadow},{align},{margin_lr},{margin_lr},{margin_v},1"
     )
 
 
@@ -200,27 +215,32 @@ _BUILDERS = {
 }
 
 
-def build_ass(words: list[dict], style: str, out_path: Path, options: dict | None = None) -> Path:
+def build_ass(words: list[dict], style: str, out_path: Path, options: dict | None = None,
+              canvas: tuple[int, int] = BASE_CANVAS) -> Path:
     """Write the .ass subtitle file for the given style, timestamps, and options.
 
     options: { position: bottom|middle|top, size: small|normal|large,
-               highlight: '#RRGGBB' or None } — all optional.
+               highlight: '#RRGGBB' or None, uppercase: bool } — all optional.
+    canvas: the frame the captions burn into, (width, height). PlayRes must
+    match it, or libass stretches the text to the video's aspect.
     """
     if style not in _BUILDERS:
         raise ValueError(f"Unknown caption style: {style}")
     opts = _resolve_options(options)
+    if opts["uppercase"]:
+        words = [{**w, "word": w["word"].upper()} for w in words]
 
     header = (
         "[Script Info]\n"
         "ScriptType: v4.00+\n"
-        f"PlayResX: {VIDEO_WIDTH}\n"
-        f"PlayResY: {VIDEO_HEIGHT}\n"
+        f"PlayResX: {canvas[0]}\n"
+        f"PlayResY: {canvas[1]}\n"
         "WrapStyle: 2\n"
         "ScaledBorderAndShadow: yes\n"
         "\n"
         "[V4+ Styles]\n"
         f"{_STYLE_FIELDS}\n"
-        f"{_style_line(style, opts)}\n"
+        f"{_style_line(style, opts, canvas)}\n"
         "\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
@@ -228,6 +248,67 @@ def build_ass(words: list[dict], style: str, out_path: Path, options: dict | Non
     events = _BUILDERS[style](words, opts)
     out_path.write_text(header + "\n".join(events) + "\n", encoding="utf-8")
     return out_path
+
+
+# ── Caption files (SRT / WebVTT) ─────────────────────────────────────────────
+# Uploaded to YouTube/TikTok or dropped into an editor, so they follow ordinary
+# subtitle conventions rather than a burned-in style's 1-3 word groups: phrases
+# of up to ~42 characters, broken at sentence ends and at the speaker's pauses.
+SUB_MAX_WORDS = 8
+SUB_MAX_CHARS = 42
+_SENTENCE_END = (".", "?", "!", "…")
+
+
+def subtitle_lines(words: list[dict]) -> list[dict]:
+    """Group words into readable subtitle phrases: [{start, end, text}]."""
+    lines, cur = [], []
+    for w in words:
+        if cur:
+            width = len(" ".join(x["word"] for x in cur)) + 1 + len(w["word"])
+            if (len(cur) >= SUB_MAX_WORDS or width > SUB_MAX_CHARS
+                    or w["start"] - cur[-1]["end"] > MAX_CHUNK_GAP
+                    or cur[-1]["word"].endswith(_SENTENCE_END)):
+                lines.append(cur)
+                cur = []
+        cur.append(w)
+    if cur:
+        lines.append(cur)
+    out = []
+    for i, line in enumerate(lines):
+        end = line[-1]["end"]
+        # Hold to the next line across a short gap, like the burned-in styles
+        if i + 1 < len(lines) and lines[i + 1][0]["start"] - end <= MAX_CHUNK_GAP:
+            end = lines[i + 1][0]["start"]
+        out.append({
+            "start": line[0]["start"],
+            "end":   max(end, line[0]["start"] + 0.2),
+            "text":  " ".join(w["word"] for w in line),
+        })
+    return out
+
+
+def _clock(seconds: float, sep: str) -> str:
+    ms = max(int(round(seconds * 1000)), 0)
+    h, rem = divmod(ms, 3_600_000)
+    m, rem = divmod(rem, 60_000)
+    s, ms = divmod(rem, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
+
+
+def build_srt(words: list[dict], uppercase: bool = False) -> str:
+    rows = []
+    for i, ln in enumerate(subtitle_lines(words), 1):
+        text = ln["text"].upper() if uppercase else ln["text"]
+        rows.append(f"{i}\n{_clock(ln['start'], ',')} --> {_clock(ln['end'], ',')}\n{text}\n")
+    return "\n".join(rows)
+
+
+def build_vtt(words: list[dict], uppercase: bool = False) -> str:
+    rows = ["WEBVTT", ""]
+    for ln in subtitle_lines(words):
+        text = ln["text"].upper() if uppercase else ln["text"]
+        rows.append(f"{_clock(ln['start'], '.')} --> {_clock(ln['end'], '.')}\n{text}\n")
+    return "\n".join(rows)
 
 
 def ensure_fonts() -> Path:
