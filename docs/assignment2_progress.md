@@ -49,6 +49,54 @@ Read this before continuing; files referenced below are all in `docs/`.
 - After screening decisions exist: build the extraction/quality table + PRISMA
   diagram + synthesis drafts from the log + spreadsheet + PDF.
 
+## Day 2 (2026-10-27): title/abstract screening COMPLETE
+
+MA screened all 52 records in a guided session (`screening_spreadsheet.xlsx`, initials
+`MA`); every decision recorded with a criterion reason; recalc clean. PRISMA (live):
+
+- 52 identified → **52 screened at T/A** → 28 excluded, 1 Uncertain (S30)
+- Full texts assessed 11 → excluded 3 (S03 LAVE, S43 ELLMPEG, S44 UniCreative)
+- **Studies included: 8 = S01, S02, S05, S06, S07, S08, S09, S11** (LAVE demoted, see
+  below)
+
+### Notable decisions (group's own calls, not machine hints)
+- **S03 LAVE: excluded at FULL-TEXT on quality** (n=8 user study, no benchmark, weak
+  methodology) though T/A-relevant — it was read in A1, so this is a documented demotion,
+  not a T/A exclude. Keep citing informally in related-work narrative; NOT in the
+  systematic included set / extraction table. Saim's independent packet may disagree —
+  that's the point of paired screening.
+- **S15 AutoMatch, S16 concerts, S22 Meetor, S23 RankCut, S41 Video-R1, S42 VMR-RLVR
+  excluded** on C2/population grounds or scope curation. S39 (Rubrics-as-Rewards)
+  excluded as group scope decision → **framework C3 needs a one-line amendment**
+  (narrow rubric-as-reward language, keep deterministic/reference/self-principled) —
+  pending Saim confirm; framework is FROZEN so this must be logged as a dated change.
+- Timeline-Bench S30 = Uncertain: group wants to check if the 56-task benchmark is small
+  enough to actually run before including.
+
+### Verify-list changes (from day-1 §2)
+- ✅ Closed: S37 reward-hacking survey DOI = 10.1007/s44163-026-01980-z; S28 agentic-AI
+  survey DOI corrected to 10.1007/s44163-026-02342-5 (sheet's tooltip DOI was WRONG);
+  S04 VideoAgent = EMNLP 2026 main, ACL Anthology 2026.emnlp-main.949; S40 RISE =
+  NeurIPS 2025 poster (OpenReview, checked by MA); S27 SyncCLIPAgent DOI =
+  10.1007/s10586-026-06308-1.
+- ✅ Typo fixed: "Meector" → "Meetor" (ACM TOMM 2024, row S22).
+- ⚠️ Still open: S12 GLANCE "MM 2026" claim (OpenReview copy shows CoRR 2026 = preprint —
+  treat as preprint until proven); S15 AutoMatch venue page; S24 WSDM-Comp industry-origin
+  check; S28 Saim-style survey-label double-check; UniCreative re-verify at submission.
+
+### Next (blocking)
+1. **Saim: paired independent screening** on the corrected stratified subset
+   S03, S12, S13, S15, S18, S24, S25, S37, S45, S48 — packet at
+   `docs/paired_screening_packet.md` (blind: don't read the sheet's I–N for those rows
+   first). Reconcile with MA after; record `MA+SA`.
+2. **Full-text reads to reach ≥15 includes** (8 locked; 13 T/A-include candidates
+   remain): priority S27 SyncCLIPAgent, S12 GLANCE, S13 CutClaw, S30 Timeline-Bench
+   (decide Uncertain), S24 trailer survey, S10 Writing-Zero, S04 VideoAgent, S29
+   AVE-Compass, S17 AutoCut, S28 + S35 + S37 + S38 surveys; S28/S35/S37/S38 as
+   survey-anchor reads.
+3. Then the five report artifacts (day-1 §4 list) + reference-library export
+   (RIS/BibTeX) + optional Google Scholar citation chase.
+
 ## Working agreements
 
 - All decisions on records: Include/Exclude/Uncertain made by the group; the
