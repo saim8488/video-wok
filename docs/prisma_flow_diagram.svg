@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 1000" width="980" height="1000" font-family="Arial, Helvetica, sans-serif" font-size="14">
+  <title>PRISMA flow diagram, Assignment 02</title>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333"/></marker>
+    <style>
+      .b{fill:#fff;stroke:#333;stroke-width:1.4}
+      .s{fill:#1f3a5f}
+      .st{fill:#fff;font-weight:bold;font-size:15px}
+      .l{stroke:#333;stroke-width:1.4;fill:none;marker-end:url(#a)}
+      .h{font-weight:bold}
+    </style>
+  </defs>
+  <rect width="980" height="1000" fill="#fff"/>
+
+  <rect class="s" x="10" y="10" width="34" height="290"/>
+  <text class="st" transform="translate(32,155) rotate(-90)" text-anchor="middle">Identification</text>
+  <rect class="s" x="10" y="310" width="34" height="150"/>
+  <text class="st" transform="translate(32,385) rotate(-90)" text-anchor="middle">Screening</text>
+  <rect class="s" x="10" y="470" width="34" height="340"/>
+  <text class="st" transform="translate(32,640) rotate(-90)" text-anchor="middle">Eligibility</text>
+  <rect class="s" x="10" y="820" width="34" height="170"/>
+  <text class="st" transform="translate(32,905) rotate(-90)" text-anchor="middle">Included</text>
+
+  <rect class="b" x="60" y="10" width="430" height="190"/>
+  <text x="72" y="33" class="h">Records identified through logged searches (n = 6,089)</text>
+  <text x="72" y="57">ACM Digital Library (ACM-2, ACM-2a): 61</text>
+  <text x="72" y="79">IEEE Xplore (IEEE-1): 3</text>
+  <text x="72" y="101">SpringerLink (Springer-1b): 223</text>
+  <text x="72" y="123">arXiv (S1 to S5): 1,444, preprints</text>
+  <text x="72" y="145">Semantic Scholar (S6): 3,230</text>
+  <text x="72" y="167">OpenAlex (S8): 1,128</text>
+  <text x="72" y="189" font-size="12">Counts not recorded, so left out: ACM-1, IEEE-2</text>
+
+  <rect class="b" x="510" y="10" width="450" height="90"/>
+  <text x="522" y="33" class="h">Records from other methods (n = 2)</text>
+  <text x="522" y="57">Prior reading, not from a logged run:</text>
+  <text x="522" y="79">S43 ELLMPEG, S44 UniCreative (both go to screening)</text>
+
+  <rect class="b" x="510" y="115" width="450" height="175"/>
+  <text x="522" y="138" class="h">Removed before screening (n = 6,039)</text>
+  <text x="522" y="162">Not carried forward from pilot or discovery runs,</text>
+  <text x="522" y="184">or ranked below the inspected results. Includes</text>
+  <text x="522" y="206">duplicates: at least 6 across runs (S01, S14, S16,</text>
+  <text x="522" y="228">S25, S36, S38). No full duplicate count was kept.</text>
+  <text x="522" y="256" font-size="12">Update search of 2026-10-31 (19 hits, runs S9, S10)</text>
+  <text x="522" y="274" font-size="12">not screened: scope closed by group decision.</text>
+
+  <rect class="b" x="60" y="320" width="430" height="60"/>
+  <text x="72" y="344" class="h">Records screened by title and abstract (n = 52)</text>
+  <text x="72" y="366">50 from searches + 2 from other methods</text>
+
+  <rect class="b" x="510" y="320" width="450" height="60"/>
+  <text x="522" y="344" class="h">Excluded at title/abstract (n = 28)</text>
+  <text x="522" y="366">Reasons per record in the screening spreadsheet</text>
+
+  <rect class="b" x="60" y="480" width="430" height="60"/>
+  <text x="72" y="504" class="h">Reports sought for retrieval (n = 24)</text>
+  <text x="72" y="526">23 Include + 1 Uncertain</text>
+
+  <rect class="b" x="510" y="480" width="450" height="60"/>
+  <text x="522" y="504" class="h">Reports not retrieved (n = 1)</text>
+  <text x="522" y="526">S27: publisher paywall, no access</text>
+
+  <rect class="b" x="60" y="590" width="430" height="60"/>
+  <text x="72" y="614" class="h">Full texts assessed for eligibility (n = 23)</text>
+
+  <rect class="b" x="510" y="570" width="450" height="235"/>
+  <text x="522" y="593" class="h">Full texts excluded, with reasons (n = 6)</text>
+  <text x="522" y="619">S28: general agentic AI survey, no clip or</text>
+  <text x="522" y="641">timeline decisions</text>
+  <text x="522" y="667">S29, S35: generative or pixel-level editing (EC1)</text>
+  <text x="522" y="693">S03: thin evaluation, n=8, no benchmark</text>
+  <text x="522" y="719">S43: edge FFmpeg command generation, no</text>
+  <text x="522" y="741">editing decisions</text>
+  <text x="522" y="767">S44: creative writing, not video</text>
+  <text x="522" y="789" font-size="12">Decisions pending MA and SA confirmation.</text>
+
+  <rect class="b" x="60" y="830" width="430" height="150"/>
+  <text x="72" y="854" class="h">Studies included in the review (n = 17)</text>
+  <text x="72" y="880">Peer-reviewed: 9 (S01, S02, S04, S05, S06, S07,</text>
+  <text x="72" y="902">S17, S24, S37)</text>
+  <text x="72" y="928">Preprints, labelled: 8 (S08, S09, S10, S11, S12,</text>
+  <text x="72" y="950">S13, S30, S38)</text>
+  <text x="72" y="972" font-size="12">Peer review checked against venue records.</text>
+
+  <path class="l" d="M275,200 L275,320"/>
+  <path class="l" d="M490,150 L510,150"/>
+  <path class="l" d="M490,350 L510,350"/>
+  <path class="l" d="M275,380 L275,480"/>
+  <path class="l" d="M490,510 L510,510"/>
+  <path class="l" d="M275,540 L275,590"/>
+  <path class="l" d="M490,620 L510,620"/>
+  <path class="l" d="M275,650 L275,830"/>
+</svg>

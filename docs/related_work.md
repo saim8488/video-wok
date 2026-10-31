@@ -33,9 +33,25 @@ Here is what RefineCut does **not** do, which is where this project can stand:
 
 Their limitations section says raw-pixel perception is future work. The project's media-derived rewards are exactly that gap.
 
-Suggested claim: *"First online RLVR for an editing decision using rewards computed from the video and audio,
-with a human-validated reward study, at the 1-2B scale."*
-Cite RefineCut as the closest work and contrast with it directly.
+Cite RefineCut as the closest offline work and contrast with it directly.
+
+## Zhao et al. changes it again (2026-10-31)
+
+[arXiv 2610.35497](https://arxiv.org/abs/2610.35497) (ICLR 2027 submission, under review) trains online GRPO on movie-trailer editing.
+The old "first online RLVR for an editing decision" claim no longer holds, so drop "first" altogether.
+A keyword check of their text found no study comparing the rewards with human ratings. Confirm this by reading the paper before relying on it.
+
+| | Zhao et al. | This project |
+|---|---|---|
+| Decision | Multi-turn agent, 15-87 turns per task | One decision: a clip and a start offset for one beat segment |
+| Policy input | Inspects the media through tools | Cheap text only; never sees the media |
+| Reward | Match to the released trailer, plus Gemini judge scores (Fine Cut is judge-only) | Computed from the media: CLIP, motion, duration, cut alignment; no reference, no judge |
+| Model | Qwen3.5-9B, 4 policy GPUs | Qwen3-1.7B, 4-bit, 8 GB VRAM |
+| Domain | Movie trailers | Short-form social |
+
+Their results support this design. Outcome-only GRPO improved every task type, finer-grained credit added at most 10.4% on the shorter tasks, and fixed LLM-judged process rewards led to reward hacking.
+
+Suggested claim: *"Among the studies reviewed, none trains an LLM editing decision online using only rewards computed from the video and audio, with no reference edit or LLM judge, and tests those rewards against human ratings. We study this for a single clip-and-timing decision with a 1-2B model."*
 
 ## Things to check in the papers next (not done)
 

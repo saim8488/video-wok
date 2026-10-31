@@ -97,6 +97,61 @@ MA screened all 52 records in a guided session (`screening_spreadsheet.xlsx`, in
 3. Then the five report artifacts (day-1 §4 list) + reference-library export
    (RIS/BibTeX) + optional Google Scholar citation chase.
 
+## Day 3 (2026-10-31): full-text stage prepared; decisions pending
+
+Assistant pulled evidence for the 13 pending full texts; no sheet decisions were changed.
+- `fulltext_screening_packet.md`: evidence and blank decision table for the 13, plus S44.
+- `assignment2_criteria.md`: DRAFT IC/EC list (§4.1 had none) and 13 recorded decisions that
+  do not map to a criterion.
+- Search log runs S9, S10 (run labels, not study IDs) and the S7 retry added.
+
+Verify-list changes: S12 GLANCE = preprint (under review; no acceptance found). S17 AutoCut =
+CVPR 2026 (poster page checked; sheet still says preprint). S24 authors all Google LLC.
+S15 venue, RefineCut DOI and EMNLP status, and S28 label remain open. OpenReview statuses are
+tabled in the packet: S38 and S42 were withdrawn from ICLR 2026, S36 is accepted by TMLR, S39 is an
+ICLR 2026 poster, and Zhao et al. is an ICLR 2027 submission (under review). Sheet columns C and E
+are not yet updated.
+
+### Blocking, in order
+1. Zhao et al. (arXiv:2610.35497, ICLR 2027 submission) is handled by the revised claim in
+   `related_work.md`: no change to the project's model or budget; use it in the §7 gap paragraph.
+2. MA + SA: approve criteria, then settle the "do not map" table.
+3. MA + SA: 11 full-text decisions remain in columns L-M. Nine fit, giving 17 with the existing
+   8. Recorded by MA on 2026-10-31: S27 = Not retrieved (paywall), S28 = Exclude. PRISMA now:
+   24 sought, 1 not retrieved, 12 assessed, 4 excluded, 8 included. Do not cite S27's figures.
+4. Saim's blind packet is still not returned. Its S15 entry carries a "Note: pre-LLM..." line
+   that leaks the exclusion reason; tell Saim to ignore it, and record that it was visible.
+5. PRISMA does not reconcile. The sheet holds 14 of ACM-2a's 59 and 2 of Springer-1b's 223 (the
+   log promised the top 20). "Duplicates removed" is blank, and ACM-1 and IEEE-2 counts are
+   missing. MA decided on 2026-10-31 to add no more papers, so do not export or screen more.
+   MA does not have the ACM-1 or IEEE-2 counts: record both as "not recorded" and leave them out
+   of the PRISMA totals, never estimate them. No duplicate count was kept at pooling either, so
+   report a minimum reconstructed from the sheet's source-run column, labelled as such. Name which
+   runs were pilots, show records not carried forward as their own PRISMA count, and state all of
+   this and the unscreened update-search records (log runs S9/S10) as limitations.
+6. Then: extraction + quality table, PRISMA diagram + checklist, synthesis, report, RIS/BibTeX,
+   contribution statement.
+
+Log clean-up before submission: ACM-1 and ACM-2 share one table row (line 15), "Meector" typo
+remains in the log, and its header still says "draft".
+
+## Day 3, continued (2026-10-31): deliverables drafted
+
+Draft report: https://claude.ai/artifact/VHsMQQGNGDEes4ctFFY1GB. Decisions from the AI-assisted full-text
+pass are in `screening_spreadsheet.xlsx` marked DRAFT: 17 included, 6 excluded, 1 not retrieved.
+Also new: `extraction_quality_table.xlsx`, `reference_library.bib`, `prisma_flow_diagram.svg`/`.png`,
+`prisma_checklist.md`, `assignment2_synthesis.md`, `contribution_statement.md`.
+
+Still needs the group:
+1. Saim's blind screening (10 records); reconcile, record `MA+SA`, update report Section 6.
+2. Check every full-text decision, extraction entry, quality score and synthesis claim against the papers.
+3. Decide S08 (conflicts with EC1) and the 10 scope-based T/A exclusions; S03 LAVE; S44 needs a real read.
+4. Fill report Section 11, confirm RQ leads, and check that instructors permit the AI use declared there.
+5. Export the report to Word or PDF and submit with the appendix files by 8 Nov, 8 PM.
+
+A1 errata found: DeepSeek-R1-Zero AIME is 15.6% to 77.9% in arXiv v2, not 71.0%. CutVerse also has a
+milestone metric, so "scores whole tasks only" needs softening.
+
 ## Working agreements
 
 - All decisions on records: Include/Exclude/Uncertain made by the group; the
