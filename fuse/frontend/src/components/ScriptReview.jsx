@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { generateScript, validateScript } from '../lib/api'
 import Icon from './Icon'
+import { useAutoGrow } from './ui'
 
 // F5-TTS at speed 0.85 speaks ~120 words/min → ~2 words/sec (Orpheus runs a bit faster)
 const WORDS_PER_SECOND = 2.0
@@ -11,6 +12,7 @@ export default function ScriptReview({ jobId, topic, length, tone, script, wordC
   const [error,      setError]      = useState(null)
   const [current,    setCurrent]    = useState(script)
   const [cleanNote,  setCleanNote]  = useState(null)   // shown when validation altered the text
+  const editor = useAutoGrow()
 
   const displayWords = current.trim() ? current.trim().split(/\s+/).length : 0
   const edited  = current !== script
@@ -101,7 +103,8 @@ export default function ScriptReview({ jobId, topic, length, tone, script, wordC
       ) : (
         <textarea
           id="script-editor"
-          className="prompt-box"
+          ref={editor}
+          className="prompt-box auto-grow"
           style={{ minHeight: '200px', lineHeight: 1.8, fontSize: '0.95rem' }}
           value={current}
           onChange={e => { setCurrent(e.target.value); setCleanNote(null) }}

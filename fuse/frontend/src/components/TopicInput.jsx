@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { generateScript, submitCustomScript } from '../lib/api'
 import Icon from './Icon'
+import { useAutoGrow } from './ui'
 
 // Must stay in sync with groq_service.TONES. `explainer` is not just another
 // narrator voice: it writes a self-contained maths/CS explanation (no
@@ -29,6 +30,7 @@ export default function TopicInput({ onComplete, onQuick }) {
   const [tone,    setTone]    = useState('documentary')
   const [loading, setLoading] = useState(false)
   const [error,   setError]   = useState(null)
+  const ownScriptBox = useAutoGrow()
 
   const handleGenerate = async () => {
     setLoading(true)
@@ -102,7 +104,8 @@ export default function TopicInput({ onComplete, onQuick }) {
         <>
           <textarea
             id="own-script-input"
-            className="textarea"
+            ref={ownScriptBox}
+            className="textarea auto-grow"
             placeholder="Paste or write your narration script here — exactly the words the voice should speak."
             value={ownScript}
             onChange={e => setOwnScript(e.target.value)}

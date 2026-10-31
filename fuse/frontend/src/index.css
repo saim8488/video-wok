@@ -511,6 +511,7 @@ audio {
   line-height: 1.6;
 }
 .prompt-box:focus { border-color: var(--border-glow); box-shadow: 0 0 0 3px var(--purple-dim); }
+.auto-grow { resize: none; overflow: hidden; }
 
 /* ── Row helpers ─────────────────────────────────────────────────────────── */
 .row { display: flex; align-items: center; gap: 12px; }

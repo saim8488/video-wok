@@ -1,5 +1,31 @@
-import { useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icon'
+
+/**
+ * Grows a textarea to fit its text, so a script reads on the page instead of
+ * through a small inner scrollbar. Put the returned ref on a textarea with the
+ * `auto-grow` class. It fits on every render, not on value changes, because a
+ * textarea can remount with the same text (ScriptReview's loading state); wrapping
+ * depends on width, so a window resize re-fits too.
+ */
+export function useAutoGrow() {
+  const ref = useRef(null)
+  const fit = () => {
+    const el = ref.current
+    if (!el) return
+    // height:auto briefly shortens the page, which would clamp the scroll position
+    const y = window.scrollY
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+    window.scrollTo(window.scrollX, y)
+  }
+  useLayoutEffect(fit)
+  useEffect(() => {
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [])
+  return ref
+}
 
 /**
  * A drop zone that is also a button: drag files onto it, click it, or focus it
