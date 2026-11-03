@@ -12,8 +12,8 @@ These are the papers from `agentic literature review.pdf`, each checked on arXiv
 | EditDuet, Sandoval-Castañeda et al. (Adobe) | SIGGRAPH 2025 | [arXiv 2509.10761](https://arxiv.org/abs/2509.10761) | LLM editor and critic. Shows the editor relies on CLIP search (top-5). |
 | LAVE, Wang et al. | IUI 2024 | [arXiv 2402.10294](https://arxiv.org/abs/2402.10294) | Motivating failure: trimming fails on motion and brightness that captions miss. |
 | Thinking on Shots (MMLVE) | arXiv 2026 | [arXiv 2608.26809](https://arxiv.org/abs/2608.26809) | Inference-only VLM feedback loop with no learning. Contrast for "we train". |
-| CutVerse | arXiv 2026 | [arXiv 2605.19484](https://arxiv.org/abs/2605.19484) | Benchmark that scores whole tasks only. Supports evaluating isolated micro-decisions. |
-| DeepSeek-R1 | Nature 2025 | [arXiv 2501.12948](https://arxiv.org/abs/2501.12948) | GRPO, plus rule-based rewards instead of neural RMs to avoid reward hacking. |
+| CutVerse | arXiv 2026 | [arXiv 2605.19484](https://arxiv.org/abs/2605.19484) | Benchmark scored mainly on whole-task success. Its milestone metric gives partial credit, but not for individual editing micro-decisions. Supports evaluating isolated micro-decisions. (Corrected 2026-11-03: A1 said "whole tasks only".) |
+| DeepSeek-R1 | Nature 2025 | [arXiv 2501.12948](https://arxiv.org/abs/2501.12948) | GRPO, plus rule-based rewards instead of neural RMs to avoid reward hacking. R1-Zero AIME 2024 pass@1: 15.6% → 71.0% in arXiv v1 (cited in A1), 77.9% in v2 and the Nature version (cited in A2). |
 
 ## RefineCut changes the novelty claim
 

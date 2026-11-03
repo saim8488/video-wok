@@ -1,11 +1,11 @@
 # Thematic synthesis and research gap (assignment §7)
 
-DRAFT, 2026-10-31, prepared with AI assistance. MA and SA must check each claim against the paper.
+Drafted 2026-10-31 with AI assistance; each claim checked against the papers and confirmed by MA on 2026-11-03.
 This text matches Section 8 of the report. IDs match the extraction table.
 
 Editing agents are widespread, but none of the reviewed studies trains on rewards computed from the media or tests such rewards against humans.
 
-**Planning is agentic, but rarely learned (RQ2).** Most systems share one pattern: an LLM plans, retrieval or a vision model finds footage, and a rule or critic checks the result [S02, S04, S12, S13]. They differ in coordination: an editor-critic pair [S02], a graph of over thirty agents [S04], or loops anchored to music [S12, S13]. All report wins, but on different tasks and mostly on their own benchmarks, so they cannot be ranked. S02, S04, S12 and S13 improve at inference through prompts, feedback or search, as does the contrast case S08, which edits pixels. Only S01 and S17 update weights for editing decisions, both offline. S01 lifts an 8B planner from 0.620 to 0.924 on its own score, and S17's 8B model beats a caption-only baseline on clip selection (0.659 vs 0.569).
+**Planning is agentic, but rarely learned (RQ2).** Most systems share one pattern: an LLM plans, retrieval or a vision model finds footage, and a rule or critic checks the result [S02, S04, S12, S13]. They differ in coordination: an editor-critic pair [S02], a graph of over thirty agents [S04], or loops anchored to music [S12, S13]. All report wins, but on different tasks and mostly on their own benchmarks, so they cannot be ranked. S02, S04, S12 and S13 improve at inference through prompts, feedback or search. Only S01 and S17 update weights for editing decisions, both offline. S01 lifts an 8B planner from 0.620 to 0.924 on its own score, and S17's 8B model beats a caption-only baseline on clip selection (0.659 vs 0.569).
 
 **Rewards trade verifiability against expression (RQ1).** S07 and S11 use exact checkers on mathematics, which works only where a correct answer exists. Open-ended work loosens this by matching references [S05], building a verifiable game [S06], or having an LLM compare outputs [S10]. Each has a cost: S05 needs good references, S06 needs multi-agent self-play, and S10's reward is still a model. S01 brings a deterministic verifier to editing, but its authors say it checks structure, not taste. S13 computes music-to-cut alignment, but only to evaluate.
 
