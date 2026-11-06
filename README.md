@@ -9,11 +9,12 @@ The policy sees only cheap text: captions, durations, coarse motion buckets, bea
 Rewards are computed from the real media, which the model never sees: CLIP similarity, motion energy, duration fit and cut alignment.
 The model has to learn to predict what the expensive signals would say.
 
-Status: the data pipeline, rewards, human-rating workflow and training scaffolding are implemented
-and unit-tested on synthetic inputs. No real-data feature run, training job, human-rating study or
-evaluation has been completed yet. Training entry points exist but have not been run on a GPU, so
-there are no training results. RQ1 is not complete. See [docs/BACKLOG.md](docs/BACKLOG.md) for what
-still needs data, GPU access, API budget or participants.
+Status: the data pipeline, rewards, human-rating workflow, training scaffolding and
+automatic-evaluation harness are implemented and unit-tested on synthetic inputs. No real-data
+feature run, training job, human-rating study or evaluation has been completed yet. Training and
+evaluation entry points exist but have not been run on real data, so there are no training or
+evaluation results. RQ1 is not complete. See [docs/BACKLOG.md](docs/BACKLOG.md) for what still needs
+data, GPU access, API budget or participants.
 
 - Status and next steps: [docs/BACKLOG.md](docs/BACKLOG.md)
 - Related work and how this differs from RefineCut: [docs/related_work.md](docs/related_work.md)
@@ -106,18 +107,31 @@ The server is for local, supervised use only (no authentication or TLS). Reward 
 
 The dry runs validate the config, processed dataset and rewards without loading a model. Real runs require CUDA torch, TRL/peft/bitsandbytes, the Qwen3-1.7B weights and a completed `data/processed` build. See [train/README.md](train/README.md) for the install/run order, configuration and limitations.
 
+## Evaluation (harness only)
+
+`eval/` evaluates supplied decisions against the hidden media rewards: automatic metrics, deterministic baselines, percentile bootstrap intervals, paired comparisons, latency summaries and explicit cost arithmetic. It runs on the CPU with synthetic records and can evaluate the baselines without a model.
+
+```bash
+.venv/Scripts/python -m eval.report --records data/processed/val.pkl \
+  --baselines first random --out runs/eval
+.venv/Scripts/python -m eval.report --records data/processed/val.pkl \
+  --predictions runs/eval/grpo_predictions.jsonl --out runs/eval
+```
+
+No evaluation has been run on real data, so the repository contains no reward means, win rates, latency or cost numbers. `target_clip` and `reward_oracle` read hidden metadata/features and are upper-bound references, not deployable policies. Cost values in `configs/eval.yaml` are deliberately `null`; the report says `unavailable` instead of inventing a price. See [eval/README.md](eval/README.md) for the prediction format and limitations.
+
 ## Layout
 
 ```
-configs/    reward weights and ablations (provisional until human validation)
+configs/    reward weights, training settings and evaluation settings (all provisional)
 data/       download script; raw/ is gitignored
 features/   beat, motion and CLIP extractors + validated cache I/O -> features/cache/
 rewards/    one file per reward, weighted sum, TRL GRPOTrainer adapter
 prompts/    prompt builder (visible fields only) and decision-dataset builder
-tests/      reward unit tests, cache/dataset validation, prompt-leakage guard, feature tests
+tests/      reward, cache/dataset, prompt-leakage, feature, rating, training and eval tests
 agent_tools/ tool registry (OpenAI/Qwen function-calling schemas) and the fuse_* tools
 fuse/       vendored Fuse app: FastAPI backend + React UI; outputs land in fuse/backend/outputs/
-eval/       dataset sanity check and reward-oracle baselines
+eval/       sanity check plus evaluation harness: metrics, baselines, statistics, latency, cost
 rater_app/  human-rating task builder, local server, storage, export and analysis
 train/      GRPO and best-of-N SFT scaffolding (config, data checks, entry points)
 notebooks/  not started; see docs/BACKLOG.md

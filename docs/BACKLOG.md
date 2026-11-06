@@ -37,7 +37,15 @@ not mean the corresponding experiment has been run.
   GRPO and SFT entry points with lazy optional imports. Dry runs validate the
   config, dataset, prompts and rewards without loading a model. Synthetic tests
   cover the config, dataset contract, selection and target validation.
-- **Feature/unit tests** — `tests/`: 139 tests pass on synthetic media and records.
+- **Evaluation harness** — `eval/` and `configs/eval.yaml`: strict prediction
+  JSONL loading and exact one-to-one alignment; invalid completions kept and
+  penalised; per-record reward/parse/window/clip metrics; percentile bootstrap
+  intervals; paired win/loss/tie comparisons; deterministic `random`, `first`,
+  `target_clip` and `reward_oracle` baselines; latency summarisation; explicit
+  GPU/API cost arithmetic; `report.json`/`report.md` generation. Missing,
+  duplicate or misaligned predictions are errors. Cost values stay `null` so an
+  incomplete report says `unavailable`. Synthetic tests cover these paths.
+- **Feature/unit tests** — `tests/`: 236 tests pass on synthetic media and records.
 
 ## Implemented but not run on the real datasets
 
@@ -47,6 +55,9 @@ not mean the corresponding experiment has been run.
 - Real feature caches for MSR-VTT and FMA.
 - End-to-end `prompts.build_dataset` over real caches.
 - `eval/sanity_check.py` over real validation records.
+- `eval.report` over real validation records, including the deterministic
+  baselines and any recorded policy predictions. The report and `report.md` have
+  been exercised only on synthetic records.
 - The Phase 2 rating workflow over real validation records and with real
   participants; only synthetic records and synthetic ratings have been used.
 
@@ -60,6 +71,9 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
   entry point exists in `train/grpo.py`; no run has been performed.
 - Best-of-N-by-reward SFT targets and training. The code exists in
   `train/baseline.py` and `train/sft.py`; neither has been run on real data.
+- Candidate evaluation of a trained adapter. `eval.report` and `eval.latency`
+  are ready, but without a trained policy there are no genuine policy predictions
+  to evaluate. Recorded latency from a real run is also still missing.
 - VRAM numbers (including any 8 GB target) must be measured on the actual
   hardware; none have been measured yet.
 
@@ -71,10 +85,11 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
 
 ## Requires paid API or cloud budget
 
-- Optional API-model baseline in Phase 4. Not implemented; any spend needs
-  explicit approval first.
-- Electricity/rental and API-price assumptions in the cost report. If a value
-  cannot be measured, it must be reported as unavailable.
+- Optional API-model baseline. Not implemented; any spend needs explicit approval
+  first.
+- Electricity/rental and API-price assumptions in the cost report. `configs/eval.yaml`
+  leaves them `null`; if a value cannot be measured or quoted, the report must say
+  `unavailable` rather than guess.
 
 ## Known limitations and deliberate choices
 
@@ -93,9 +108,11 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
   frozen after a first successful run. The entry points inspect library
   signatures and fail with an explicit error instead of silently dropping
   settings when an installed API differs.
-- No training job, ablation, evaluation or baseline run exists. There are no
-  loss or reward curves, win rates, VRAM measurements or cost numbers, and the
-  starting hyperparameters in `configs/train.yaml` are not tuned results.
+- No training job or real-data evaluation/baseline run exists. The evaluation
+  harness has only been exercised on synthetic records. There are no loss or
+  reward curves, win rates, latency measurements, VRAM measurements or cost
+  numbers, and the starting hyperparameters in `configs/train.yaml` are not
+  tuned results.
 - `data.eval_split` is recorded in the training config but is not wired into the
   trainers yet; evaluation remains a separate stage.
 - The Phase 2 rating server is a local, supervised tool with no authentication
@@ -123,5 +140,8 @@ before relying on the environment claim in the final reproducibility docs.
 - Phase 2: rater workflow and reward validation.
 - Phase 3: GRPO training and SFT baseline.
 - Phase 4: evaluation, baselines, statistics, latency and cost accounting.
+  Harness implemented and tested on synthetic records; real reports still need
+  a processed dataset, a trained policy (for candidate metrics) and explicit cost
+  assumptions.
 - Phase 5: reproducibility documentation.
 - Phase 6: final integration check.

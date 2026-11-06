@@ -1,0 +1,21 @@
+# Evaluation settings. Nothing here is a measured result.
+#
+# Cost values are intentionally null: fill them only with a real quote or a
+# measured rate. A null makes the report say "unavailable" instead of inventing
+# a price.
+
+baselines: [random, first, target_clip, reward_oracle]
+
+metrics:
+  bootstrap_resamples: 2000
+  confidence: 0.95
+  seed: 0
+  oracle_step: 0.25
+
+cost:
+  currency: USD
+  gpu_hourly_usd: null
+  gpu_power_kw: null
+  electricity_usd_per_kwh: null
+  api_input_usd_per_mtok: null
+  api_output_usd_per_mtok: null
