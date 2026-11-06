@@ -15,6 +15,15 @@ def _clean(text: str) -> str:
     return _THINK_RE.sub("", text).strip()
 
 
+def _check_args(text: str, num_candidates: int) -> None:
+    if not isinstance(text, str):
+        raise TypeError(f"completion must be str, got {type(text).__name__}")
+    if isinstance(num_candidates, bool) or not isinstance(num_candidates, int):
+        raise TypeError(f"num_candidates must be int, got {num_candidates!r}")
+    if num_candidates < 1:
+        raise ValueError(f"num_candidates must be positive, got {num_candidates}")
+
+
 def _to_decision(obj: object, num_candidates: int) -> Decision | None:
     if not isinstance(obj, dict) or "clip" not in obj or "start" not in obj:
         return None
@@ -31,6 +40,7 @@ def _to_decision(obj: object, num_candidates: int) -> Decision | None:
 
 def parse_decision(text: str, num_candidates: int) -> Decision | None:
     """Return the first valid {"clip": int, "start": number} object in `text`, or None."""
+    _check_args(text, num_candidates)
     cleaned = _clean(text)
     for match in _OBJ_RE.finditer(cleaned):
         try:
@@ -45,6 +55,7 @@ def parse_decision(text: str, num_candidates: int) -> Decision | None:
 
 def format_reward(text: str, num_candidates: int) -> float:
     """1.0 for a bare valid JSON object, 0.5 for a valid object wrapped in extra text, else 0."""
+    _check_args(text, num_candidates)
     cleaned = _clean(text)
     try:
         if _to_decision(json.loads(cleaned), num_candidates) is not None:

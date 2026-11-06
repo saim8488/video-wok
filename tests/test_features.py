@@ -79,3 +79,46 @@ def test_quantile_normalise_spreads_skewed_motion():
     # monotonic within a curve
     c = curves["v0"]
     assert np.all(np.argsort(c, kind="stable") == np.argsort(q["v0"], kind="stable"))
+
+
+def test_quantile_normalise_ignores_held_out_values_when_reference_given():
+    from features.motion import quantile_normalise
+
+    train = {"t0": np.array([1.0, 2.0, 3.0]), "t1": np.array([2.0, 4.0])}
+    val = {"v0": np.array([100.0, 200.0])}
+    q1 = quantile_normalise({**train, **val}, reference_keys=["t0", "t1"])
+    changed = {"v0": np.array([1e6, 2e6])}
+    q2 = quantile_normalise({**train, **changed}, reference_keys=["t0", "t1"])
+    for k in train:
+        assert np.array_equal(q1[k], q2[k])
+    # held-out values are still mapped, but cannot move the training distribution
+    assert np.all(q1["v0"] > q1["t0"].max())
+    assert np.all(q2["v0"] > q1["t0"].max())
+
+
+def test_buckets_fit_on_reference_curves_only():
+    from features.motion import buckets
+
+    curves = {
+        "train_low": np.full(5, 0.1),
+        "train_mid": np.full(5, 0.5),
+        "train_high": np.full(5, 0.9),
+        "val_outlier": np.full(5, 1e6),
+    }
+    ref = ["train_low", "train_mid", "train_high"]
+    assert buckets(curves, reference_keys=ref)["val_outlier"] == "high"
+    assert buckets(curves, reference_keys=ref)["train_low"] == "low"
+    assert buckets(curves, reference_keys=ref)["train_mid"] == "medium"
+    with pytest.raises(ValueError, match="selects no curves"):
+        buckets(curves, reference_keys=["nope"])
+
+
+def test_motion_curve_rejects_missing_or_undecodable_video(tmp_path):
+    from features.motion import motion_curve
+
+    with pytest.raises(ValueError, match="could not open"):
+        motion_curve(tmp_path / "missing.mp4")
+    bad = tmp_path / "bad.mp4"
+    bad.write_bytes(b"not a video")
+    with pytest.raises(ValueError):
+        motion_curve(bad)

@@ -1,15 +1,24 @@
 """Beat times and per-beat strength with librosa, cached to .npz.
 
 Usage:
-    python -m features.audio_beats data/raw/fma_small features/cache/audio
+    python -m features.audio_beats data/raw/fma/fma_small features/cache/audio
+
+A corrupt or silent track is reported by name and makes the command exit non-zero; the
+successful caches are still written, so re-running retries only the failures.
 """
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import librosa
 import numpy as np
+
+from features.cache_io import CacheError, find_sources, load_npz, report, save_npz_atomic
+
+CACHE_KEYS = ("beat_times", "beat_strengths", "duration")
+MIN_BEATS = 3
 
 
 def beats_and_strengths(path: str | Path, sr: int = 22050) -> tuple[np.ndarray, np.ndarray, float]:
@@ -17,6 +26,8 @@ def beats_and_strengths(path: str | Path, sr: int = 22050) -> tuple[np.ndarray, 
     over the track's 95th percentile, unclipped: values above 1 are kept so they
     can still be ranked against each other in prompts.build_dataset."""
     y, sr = librosa.load(str(path), sr=sr, mono=True)
+    if y.size == 0:
+        raise ValueError("decoded audio is empty")
     onset_env = librosa.onset.onset_strength(y=y, sr=sr)
     _, beat_frames = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
     beat_times = librosa.frames_to_time(beat_frames, sr=sr)
@@ -45,19 +56,47 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("audio_dir")
     ap.add_argument("out_dir")
+    ap.add_argument(
+        "--max-failures",
+        type=int,
+        default=0,
+        help="allow this many corrupt/unreadable tracks before exiting non-zero",
+    )
     args = ap.parse_args()
+
+    try:
+        files = find_sources(args.audio_dir, "*.mp3", "audio")
+    except CacheError as e:
+        print(f"error: {e}", file=sys.stderr)
+        raise SystemExit(2) from e
+
     out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    for path in sorted(Path(args.audio_dir).rglob("*.mp3")):
+    written = cached = 0
+    failures: list[tuple[Path, Exception]] = []
+    for path in files:
         dst = out / f"{path.stem}.npz"
         if dst.exists():
-            continue
+            try:
+                load_npz(dst, CACHE_KEYS)
+            except CacheError as e:
+                print(f"rebuild {dst.name}: {e}", file=sys.stderr)
+            else:
+                cached += 1
+                continue
         try:
             times, strengths, dur = beats_and_strengths(path)
+            if times.size < MIN_BEATS:
+                raise ValueError(f"only {times.size} beats detected (need >= {MIN_BEATS})")
+            if strengths.size != times.size:
+                raise ValueError(f"{strengths.size} strengths for {times.size} beats")
+            if not np.isfinite(dur) or dur <= 0:
+                raise ValueError(f"decoded duration is {dur!r}")
+            save_npz_atomic(dst, beat_times=times, beat_strengths=strengths, duration=dur)
+            written += 1
         except Exception as e:  # a few FMA mp3s are known to be corrupt
-            print(f"skip {path.name}: {e}")
-            continue
-        np.savez(dst, beat_times=times, beat_strengths=strengths, duration=dur)
+            failures.append((path, e))
+
+    raise SystemExit(report("audio", out, written, cached, failures, args.max_failures))
 
 
 if __name__ == "__main__":

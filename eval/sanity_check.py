@@ -25,6 +25,10 @@ def score(d: Decision, r: DecisionRecord, names=NAMES) -> float:
 
 
 def heuristic(r: DecisionRecord, names=NAMES, step: float = 0.25) -> tuple[float, Decision]:
+    if not r.candidates:
+        raise ValueError(f"record {r.record_id!r} has no candidates")
+    if not (step > 0):
+        raise ValueError(f"step must be positive, got {step!r}")
     best = (-np.inf, Decision(0, 0.0))
     for k, c in enumerate(r.candidates):
         for st in np.arange(0.0, max(c.duration - r.target_duration, 0.0) + 1e-6, step):
@@ -38,6 +42,8 @@ def main() -> None:
     ap.add_argument("records")
     args = ap.parse_args()
     recs = list(RecordStore.from_pickle(args.records)._by_id.values())
+    if not recs:
+        raise SystemExit(f"error: {args.records} contains no records")
     rng = np.random.default_rng(0)
 
     target = [r.meta["target_index"] for r in recs]
@@ -48,7 +54,7 @@ def main() -> None:
     print(f"full-reward heuristic picks target:   {100 * np.mean([d.clip for _, d in full] == np.array(target)):.1f}%")
     print("mean reward (no format term):")
     print(f"  heuristic    {np.mean([s for s, _ in full]):.3f}")
-    print(f"  random       {np.mean([score(Decision(int(rng.integers(4)), 0.0), r) for r in recs]):.3f}")
+    print(f"  random       {np.mean([score(Decision(int(rng.integers(len(r.candidates))), 0.0), r) for r in recs]):.3f}")
     print(f"  always-first {np.mean([score(Decision(0, 0.0), r) for r in recs]):.3f}")
     print(f"  oracle-clip  {np.mean([score(Decision(t, 0.0), r) for t, r in zip(target, recs)]):.3f}  (target clip, start 0)")
 

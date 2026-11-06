@@ -142,3 +142,108 @@ def test_store_roundtrip(tmp_path):
     store.to_pickle(tmp_path / "s.pkl")
     loaded = RecordStore.from_pickle(tmp_path / "s.pkl")
     assert np.allclose(loaded["r0"].text_emb, store["r0"].text_emb)
+
+
+# --- contract errors ----------------------------------------------------------
+
+def test_store_rejects_duplicate_ids_and_explains_missing_id():
+    with pytest.raises(ValueError, match="duplicate record_id"):
+        RecordStore([make_record(), make_record()])
+    store = RecordStore([make_record()])
+    assert "r0" in store
+    with pytest.raises(KeyError, match="not in this store"):
+        store["missing"]
+
+
+def test_store_missing_pickle_names_the_file(tmp_path):
+    with pytest.raises(FileNotFoundError, match="record store not found"):
+        RecordStore.from_pickle(tmp_path / "nope.pkl")
+
+
+@pytest.mark.parametrize("fn, kwargs, match", [
+    (duration_reward, {"power": 0}, "power must be positive"),
+])
+def test_duration_rejects_invalid_parameters(fn, kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        fn(Decision(0, 0.0), make_record(), **kwargs)
+
+
+def test_duration_rejects_nonpositive_target():
+    r = make_record()
+    r.target_duration = 0.0
+    with pytest.raises(ValueError, match="target_duration must be positive"):
+        duration_reward(Decision(0, 0.0), r)
+
+
+def test_energy_and_cut_reject_invalid_fps():
+    r = make_record()
+    r.candidates[0].motion_fps = 0.0
+    with pytest.raises(ValueError, match="invalid motion_fps"):
+        energy_reward(Decision(0, 0.0), r)
+    with pytest.raises(ValueError, match="invalid motion_fps"):
+        cut_alignment_reward(Decision(0, 0.0), r)
+
+
+def test_cut_rejects_invalid_sigma():
+    with pytest.raises(ValueError, match="sigma must be positive"):
+        cut_alignment_reward(Decision(0, 0.0), make_record(), sigma=0)
+
+
+def test_semantic_rejects_empty_candidates_and_dim_mismatch():
+    r = make_record()
+    r.candidates = []
+    with pytest.raises(ValueError, match="no candidates"):
+        semantic_reward(Decision(0, 0.0), r)
+    r = make_record()
+    r.candidates[1].clip_emb = np.ones(3)
+    with pytest.raises(ValueError, match="does not match"):
+        semantic_reward(Decision(0, 0.0), r)
+
+
+def test_validate_weights_rejects_config_typos():
+    from rewards.combine import validate_weights
+
+    base = {"semantic": 1.0, "format": 0.1}
+    assert validate_weights(base) == base
+    for bad, match in [
+        ({"semantic": 1.0, "semanticc": 0.5}, "unknown reward weight"),
+        ({"semantic": -1.0}, "finite and >= 0"),
+        ({"semantic": float("nan")}, "finite and >= 0"),
+        ({"semantic": 0.0, "format": 0.0}, "at least one"),
+        ({}, "non-empty dict"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            validate_weights(bad)
+
+
+def test_total_reward_accepts_explicit_weights():
+    r = make_record()
+    only_semantic = {"semantic": 1.0}
+    good = total_reward('{"clip": 0, "start": 1.0}', r, only_semantic)
+    assert good == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="unknown reward weight"):
+        total_reward('{"clip": 0}', r, {"semantic": 1.0, "typo": 1.0})
+
+
+def test_trl_adapter_validates_names_records_and_alignment():
+    store = RecordStore([make_record()])
+    with pytest.raises(ValueError, match="unknown reward component"):
+        make_reward_funcs(store, ["semantic", "nope"])
+    with pytest.raises(ValueError, match="at least one"):
+        make_reward_funcs(store, [])
+    with pytest.raises(ValueError, match="duplicate reward component"):
+        make_reward_funcs(store, ["semantic", "semantic"])
+    fn = make_reward_funcs(store, ["semantic"])[0]
+    with pytest.raises(KeyError, match="not in the reward store"):
+        fn(prompts=[None], completions=['{"clip": 0, "start": 0}'], record_id=["other"])
+    with pytest.raises(ValueError, match="misaligned"):
+        fn(prompts=[None], completions=['{"clip": 0, "start": 0}'], record_id=["r0", "r0"])
+    with pytest.raises(TypeError, match="completion must be str"):
+        fn(prompts=[None], completions=[None], record_id=["r0"])
+
+
+def test_format_rejects_nonpositive_candidate_count():
+    with pytest.raises(ValueError, match="num_candidates must be positive"):
+        parse_decision('{"clip": 0, "start": 0}', 0)
+    with pytest.raises(TypeError, match="completion must be str"):
+        format_reward(None, 4)

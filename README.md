@@ -1,6 +1,6 @@
 # video-wok
 
-Agentic short-form clip composer trained with RLVR.
+Research pipeline for learning a short-form clip decision with verifiable media rewards.
 
 A small LLM (Qwen3-1.7B, 4-bit LoRA, GRPO) makes one editing decision: for a beat segment of a music track,
 it picks one of K=4 candidate clips and a start offset, and outputs `{"clip": 2, "start": 1.5}`.
@@ -8,6 +8,10 @@ it picks one of K=4 candidate clips and a start offset, and outputs `{"clip": 2,
 The policy sees only cheap text: captions, durations, coarse motion buckets, beat strength and segment duration.
 Rewards are computed from the real media, which the model never sees: CLIP similarity, motion energy, duration fit and cut alignment.
 The model has to learn to predict what the expensive signals would say.
+
+Status: the data pipeline and rewards are implemented and unit-tested on synthetic inputs. No real-data
+feature run, training, human-rating study or evaluation has been completed yet. See
+[docs/BACKLOG.md](docs/BACKLOG.md) for what still needs data, GPU access, API budget or participants.
 
 - Status and next steps: [docs/BACKLOG.md](docs/BACKLOG.md)
 - Related work and how this differs from RefineCut: [docs/related_work.md](docs/related_work.md)
@@ -47,11 +51,11 @@ Transcribing an uploaded video uses Whisper `small` (set `CAPTION_WHISPER_MODEL`
 ## Data
 
 ```bash
-bash data/download_data.sh          # MSR-VTT + FMA small, ~9.7 GB, into data/raw/
+bash data/download_data.sh          # MSR-VTT + FMA small, ~10 GB download, ~20 GB after extraction
 bash data/download_data.sh all      # + QVHighlights annotations, RefineCut-Bench metadata
 ```
 
-The targets `msrvtt`, `fma` and `extra` fetch one dataset each. MSR-VTT and FMA come from different hosts, so running `msrvtt` and `fma` in two shells roughly halves the wait.
+The targets `msrvtt`, `fma` and `extra` fetch one dataset each. MSR-VTT and FMA come from different hosts, so running `msrvtt` and `fma` in two shells roughly halves the wait. Checksummed files are verified, archives are tested before extraction, and a corrupt or empty file is a hard error rather than a silent skip.
 
 | Data | Source | License |
 |---|---|---|
@@ -72,16 +76,19 @@ The targets `msrvtt`, `fma` and `extra` fetch one dataset each. MSR-VTT and FMA 
 
 CLIP needs a CUDA torch build: `uv pip install --python .venv torch torchvision --index-url https://download.pytorch.org/whl/cu126 && uv pip install --python .venv open_clip_torch`.
 
+Feature extractors verify every cache they reuse and report per-file failures. Add `--max-failures N` to accept up to `N` known-bad videos/tracks; otherwise a failure exits non-zero (successful caches are kept, so a re-run retries only the failures). `prompts.build_dataset` refuses to build from inconsistent caption/CLIP/motion/audio caches and writes `data/processed/manifest.json` with split counts, exclusions and the train-only normalisation reference.
+
 ## Layout
 
 ```
-configs/    reward weights and ablations
+configs/    reward weights and ablations (provisional until human validation)
 data/       download script; raw/ is gitignored
-features/   beat, motion (CLIP embeddings: TODO) extractors -> features/cache/
+features/   beat, motion and CLIP extractors + validated cache I/O -> features/cache/
 rewards/    one file per reward, weighted sum, TRL GRPOTrainer adapter
-prompts/    prompt builder (visible fields only)
-tests/      reward unit tests, prompt-leakage guard, feature tests, tool registry
+prompts/    prompt builder (visible fields only) and decision-dataset builder
+tests/      reward unit tests, cache/dataset validation, prompt-leakage guard, feature tests
 agent_tools/ tool registry (OpenAI/Qwen function-calling schemas) and the fuse_* tools
 fuse/       vendored Fuse app: FastAPI backend + React UI; outputs land in fuse/backend/outputs/
-train/ eval/ rater_app/ notebooks/   not started
+eval/       dataset sanity check and reward-oracle baselines
+train/ rater_app/ notebooks/   not started; see docs/BACKLOG.md
 ```

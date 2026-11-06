@@ -1,0 +1,96 @@
+# Backlog and status
+
+Last updated: 2026-11-06.
+
+This file separates code that exists and is tested from work that still needs real
+data, GPU access, API budget or human participants. A component having code does
+not mean the corresponding experiment has been run.
+
+## Implemented and tested on synthetic inputs (CPU)
+
+- **Feature cache I/O** — `features/cache_io.py`: directory/file validation,
+  schema checks, clear errors for missing or corrupt `.npz`, atomic writes, and
+  failure reporting that exits non-zero.
+- **Audio beats** — `features/audio_beats.py`: beat times, strengths and
+  two-beat segments; corrupt or silent tracks are reported by name.
+- **Motion** — `features/motion.py`: per-frame motion, quantile normalisation and
+  tertile buckets. Normalisation/bucketing can be fit on a reference split only.
+- **Rewards** — semantic (CLIP cosine), energy, duration, cut alignment, format,
+  weighted combination, and the TRL adapter. All reject invalid targets,
+  frame rates, weights, component names and misaligned columns.
+- **Dataset builder** — `prompts/build_dataset.py`: joins captions, clip
+  embeddings and motion caches; reports excluded videos; rejects inconsistent
+  caches; keeps videos and tracks inside their split; uses train-only statistics;
+  guarantees distinct candidates and a different target caption; writes an atomic
+  record store, TRL prompt JSONL and `manifest.json`.
+- **Prompt-leakage guard** — `tests/test_prompt_leakage.py` checks that hidden
+  embeddings, motion curves, clip ids and reward scores never reach the prompt.
+- **Feature/unit tests** — `tests/`: 83 tests pass on synthetic media and records.
+
+## Implemented but not run on the real datasets
+
+- `data/download_data.sh` — URLs, file sizes and FMA SHA-1s were checked against
+  the upstream sources on 2026-11-06 (metadata only, no bulk download). The
+  script now verifies checksums, tests archives and fails loudly.
+- Real feature caches for MSR-VTT and FMA.
+- End-to-end `prompts.build_dataset` over real caches.
+- `eval/sanity_check.py` over real validation records.
+
+These need the datasets in `data/raw/` and enough disk for extracted archives.
+
+## Requires GPU access or model weights
+
+- CLIP video/caption embedding cache (`open_clip` ViT-B-32). This is the only
+  feature step that needs torch; it was not installed or run here.
+- GRPO training for Qwen3-1.7B with 4-bit LoRA and short sequences (Phase 3).
+- Best-of-N-by-reward SFT baseline (Phase 3).
+- VRAM numbers (including any 8 GB target) must be measured on the actual
+  hardware; none have been measured yet.
+
+## Requires human participants
+
+- Rater workflow in `rater_app/` (Phase 2): decisions without hidden scores,
+  rater ids, persistence/export, inter-rater reliability.
+- RQ1 reward validation against aggregated human ratings. **RQ1 is not complete**
+  until real ratings have been collected and analysed; no ratings exist yet.
+
+## Requires paid API or cloud budget
+
+- Optional API-model baseline in Phase 4. Not implemented; any spend needs
+  explicit approval first.
+- Electricity/rental and API-price assumptions in the cost report. If a value
+  cannot be measured, it must be reported as unavailable.
+
+## Known limitations and deliberate choices
+
+- Splits are hash-based (80/10/10) by source video id and track id, not the
+  official MSR-VTT/FMA splits. This keeps records isolated by video and track;
+  switching to official splits remains open.
+- MSR-VTT `test_1k` provides one caption per video, so those videos are excluded
+  by the "two distinct non-trivial captions" rule. This is counted and reported.
+- Motion normalisation, motion buckets and beat-strength ranks are fit on the
+  train split to avoid transductive leakage.
+- Reward weights in `configs/rewards.yaml` are provisional until human
+  validation; they are not evidence of the final objective.
+- The project does **not** claim to be the first RLVR video-editing model. The
+  contribution is a small text-only policy trained with hidden, media-derived
+  rewards and evaluated against human ratings, within the reviewed literature.
+- `torch`, `open_clip_torch`, TRL/unsloth and GPU packages are optional and not
+  in `requirements.txt`.
+
+## Environment note
+
+`pyproject.toml` declares Python `>=3.11,<3.13`. This checkout was tested on
+Python 3.13 because 3.12 and `uv` were not installed; the CPU suite passed, but
+the supported/reproducible path remains Python 3.12. Re-run the suite on 3.12
+before relying on the environment claim in the final reproducibility docs.
+
+## Phase map
+
+- Phase 1: data pipeline and status — this file, cache validation, dataset
+  contracts, synthetic tests, README/status fixes.
+- Phase 2: rater workflow and reward validation.
+- Phase 3: GRPO training and SFT baseline.
+- Phase 4: evaluation, baselines, statistics, latency and cost accounting.
+- Phase 5: reproducibility documentation.
+- Phase 6: final integration check.

@@ -7,7 +7,17 @@ from rewards.schema import Decision, DecisionRecord
 
 
 def candidate_similarities(record: DecisionRecord) -> np.ndarray:
-    return np.array([float(c.clip_emb @ record.text_emb) for c in record.candidates])
+    if not record.candidates:
+        raise ValueError(f"record {record.record_id!r} has no candidates")
+    text = np.asarray(record.text_emb, dtype=np.float64)
+    dims = {np.asarray(c.clip_emb).shape for c in record.candidates}
+    if text.ndim != 1 or dims != {(text.shape[0],)}:
+        raise ValueError(
+            f"record {record.record_id!r}: text_emb shape {text.shape} does not match "
+            f"candidate clip_emb shapes {sorted(dims)}"
+        )
+    return np.array([float(np.asarray(c.clip_emb, dtype=np.float64) @ text)
+                     for c in record.candidates])
 
 
 def semantic_reward(decision: Decision, record: DecisionRecord, normalize: str = "minmax") -> float:

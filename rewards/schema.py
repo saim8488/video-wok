@@ -10,7 +10,9 @@ of an argmax over scores the model can read.
 """
 from __future__ import annotations
 
+import os
 import pickle
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -64,19 +66,50 @@ class RecordStore:
     """In-memory lookup from record_id to DecisionRecord, backed by a pickle."""
 
     def __init__(self, records: list[DecisionRecord]):
-        self._by_id = {r.record_id: r for r in records}
+        self._by_id: dict[str, DecisionRecord] = {}
+        for r in records:
+            if r.record_id in self._by_id:
+                raise ValueError(f"duplicate record_id: {r.record_id!r}")
+            self._by_id[r.record_id] = r
 
     def __getitem__(self, record_id: str) -> DecisionRecord:
-        return self._by_id[record_id]
+        try:
+            return self._by_id[record_id]
+        except KeyError:
+            raise KeyError(
+                f"record_id {record_id!r} is not in this store "
+                f"({len(self._by_id)} records); check the dataset/train split"
+            ) from None
+
+    def __contains__(self, record_id: object) -> bool:
+        return record_id in self._by_id
 
     def __len__(self) -> int:
         return len(self._by_id)
 
     @classmethod
     def from_pickle(cls, path: str | Path) -> RecordStore:
-        with open(path, "rb") as f:
-            return cls(pickle.load(f))
+        p = Path(path)
+        if not p.exists():
+            raise FileNotFoundError(
+                f"record store not found: {p}; run prompts.build_dataset first"
+            )
+        with open(p, "rb") as f:
+            records = pickle.load(f)
+        if not isinstance(records, list):
+            raise ValueError(f"{p} does not contain a list of DecisionRecord objects")
+        return cls(records)
 
     def to_pickle(self, path: str | Path) -> None:
-        with open(path, "wb") as f:
-            pickle.dump(list(self._by_id.values()), f)
+        """Write atomically, so an interrupted dataset build cannot leave a half pickle."""
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=p.name + ".", suffix=".tmp")
+        os.close(fd)
+        try:
+            with open(tmp, "wb") as f:
+                pickle.dump(list(self._by_id.values()), f)
+            os.replace(tmp, p)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
