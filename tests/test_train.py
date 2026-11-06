@@ -68,7 +68,8 @@ def _config_with_paths(tmp_path: Path, processed: Path, out: Path) -> Path:
 
 def test_default_config_and_reward_weights():
     cfg = load_config("configs/train.yaml")
-    assert cfg.model.id == "Qwen/Qwen3-1.7B"
+    # hub id or a local copy of the same weights
+    assert cfg.model.id.replace("\\", "/").endswith("Qwen/Qwen3-1.7B")
     assert cfg.rewards.names == ("semantic", "energy", "duration", "cut", "format")
     assert reward_weight_vector(cfg.rewards) == [0.4, 0.2, 0.2, 0.1, 0.1]
     assert load_reward_weights(WEIGHTS_PATH)["semantic"] == 0.4

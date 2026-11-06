@@ -5,7 +5,10 @@
 # are listed in requirements-train.txt.
 
 model:
-  id: Qwen/Qwen3-1.7B
+  # Local copy of Hugging Face Qwen/Qwen3-1.7B at revision
+  # 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e. To download it instead, set this
+  # back to the hub id: Qwen/Qwen3-1.7B
+  id: D:/models/Qwen/Qwen3-1.7B
   trust_remote_code: false
   dtype: bfloat16
   load_in_4bit: true
