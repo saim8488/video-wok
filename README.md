@@ -99,14 +99,15 @@ The server is for local, supervised use only (no authentication or TLS). Reward 
 
 ## Training (scaffolding only)
 
-`train/` contains strict config loading, dataset/prompt contract checks, reward wiring, best-of-N-by-reward SFT target selection, and GRPO/SFT entry points. The heavy stack is optional (`requirements-train.txt`); nothing has been trained yet.
+`train/` contains strict config loading, dataset/prompt contract checks, reward wiring, best-of-N-by-reward SFT target selection, GRPO/SFT entry points, and a prediction exporter for the evaluation harness. The heavy stack is optional (`requirements-train.txt`); nothing has been trained yet.
 
 ```bash
 .venv/Scripts/python -m train.grpo --config configs/train.yaml --dry-run
 .venv/Scripts/python -m train.baseline --config configs/train.yaml --dry-run --limit 10
+.venv/Scripts/python -m train.predict --config configs/train.yaml --split val --dry-run
 ```
 
-The dry runs validate the config, processed dataset and rewards without loading a model. Real runs require CUDA torch, TRL/peft/bitsandbytes, the Qwen3-1.7B weights and a completed `data/processed` build. See [train/README.md](train/README.md) for the install/run order, configuration and limitations.
+The dry runs validate the config, processed dataset and rewards without loading a model. Real runs require CUDA torch, TRL/peft/bitsandbytes, the Qwen3-1.7B weights and a completed `data/processed` build. After training, `train.predict` writes an evaluation-ready prediction JSONL: `.venv/Scripts/python -m train.predict --config configs/train.yaml --adapter runs/grpo --split val --out runs/eval/grpo_predictions.jsonl`. See [train/README.md](train/README.md) for the install/run order, configuration and limitations.
 
 ## Evaluation (harness only)
 
@@ -119,7 +120,7 @@ The dry runs validate the config, processed dataset and rewards without loading 
   --predictions runs/eval/grpo_predictions.jsonl --out runs/eval
 ```
 
-No evaluation has been run on real data, so the repository contains no reward means, win rates, latency or cost numbers. `target_clip` and `reward_oracle` read hidden metadata/features and are upper-bound references, not deployable policies. Cost values in `configs/eval.yaml` are deliberately `null`; the report says `unavailable` instead of inventing a price. See [eval/README.md](eval/README.md) for the prediction format and limitations.
+Candidate predictions can come from `train.predict` after a trained adapter exists. No evaluation has been run on real data, so the repository contains no reward means, win rates, latency or cost numbers. `target_clip` and `reward_oracle` read hidden metadata/features and are upper-bound references, not deployable policies. Cost values in `configs/eval.yaml` are deliberately `null`; the report says `unavailable` instead of inventing a price. See [eval/README.md](eval/README.md) for the prediction format and limitations.
 
 ## Layout
 
@@ -135,6 +136,6 @@ agent_tools/ tool registry (OpenAI/Qwen function-calling schemas) and the fuse_*
 fuse/       vendored Fuse app: FastAPI backend + React UI; outputs land in fuse/backend/outputs/
 eval/       sanity check plus evaluation harness: metrics, baselines, statistics, latency, cost
 rater_app/  human-rating task builder, local server, storage, export and analysis
-train/      GRPO and best-of-N SFT scaffolding (config, data checks, entry points)
+train/      GRPO/best-of-N SFT scaffolding plus the policy-prediction exporter
 notebooks/  not started; see docs/BACKLOG.md
 ```

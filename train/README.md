@@ -1,9 +1,10 @@
 # Training: GRPO and best-of-N SFT
 
-Status: the training **scaffolding** is implemented and its CPU dry runs are
-tested on synthetic records. **No training job has been run**, no GPU was used,
-and there are no training results, VRAM measurements or tuned
-hyperparameters. Reward weights remain provisional and RQ1 is not complete.
+Status: the training **scaffolding** and the policy-prediction **exporter** are
+implemented; their CPU paths are tested on synthetic records. **No training job
+has been run**, no GPU was used, and there are no training results, VRAM
+measurements or tuned hyperparameters. No prediction file has been exported from
+a real adapter. Reward weights remain provisional and RQ1 is not complete.
 
 ## What exists
 
@@ -16,7 +17,8 @@ hyperparameters. Reward weights remain provisional and RQ1 is not complete.
 | `train/baseline.py` | Samples N completions per record, scores them with the hidden rewards, and writes the best completion as an SFT target. |
 | `train/grpo.py` | GRPO entry point with lazy torch/TRL imports. |
 | `train/sft.py` | SFT entry point for the best-of-N targets. |
-| `train/model.py` | 4-bit + LoRA loading and best-of-N generation. |
+| `train/predict.py` | Loads the base model plus an adapter, generates one prediction per record with measured latency, and writes `eval.report`-compatible JSONL and a sidecar manifest. |
+| `train/model.py` | 4-bit + LoRA loading, greedy/sampled generation and adapter attachment. |
 
 `python -m train.grpo --dry-run` and `python -m train.baseline --dry-run`
 validate the config, dataset, prompts, rewards and dataset columns **without
@@ -47,13 +49,15 @@ first successful run.
 ## Validate without a GPU
 
 ```powershell
-.venv\Scripts\python -m pytest -q tests\test_train.py
+.venv\Scripts\python -m pytest -q tests\test_train.py tests\test_predict.py
 .venv\Scripts\python -m train.baseline --config configs/train.yaml --dry-run --limit 10
 .venv\Scripts\python -m train.grpo --config configs/train.yaml --dry-run
+.venv\Scripts\python -m train.predict --config configs/train.yaml --split val --dry-run
 ```
 
 The dry runs print the resolved plan (model, split, record count, reward names
-and weights, effective settings) and do not download anything.
+and weights, effective settings) and do not download anything. `train.predict
+--dry-run` also validates the optional adapter path; it does not load a model.
 
 ## Run order
 
@@ -68,7 +72,17 @@ and weights, effective settings) and do not download anything.
 # 3. GRPO with the hidden media rewards.
 .venv\Scripts\python -m train.grpo --config configs/train.yaml --dry-run
 .venv\Scripts\python -m train.grpo --config configs/train.yaml
+
+# 4. Export one prediction per validation record for eval.report.
+.venv\Scripts\python -m train.predict --config configs/train.yaml `
+  --adapter runs/grpo --split val --out runs/eval/grpo_predictions.jsonl
 ```
+
+`train.predict` uses greedy decoding by default; pass `--temperature` to sample
+(with `--seed`). It writes exactly one row per record plus a
+`*.manifest.json` sidecar with the adapter, decoding settings and latency
+summary. If `data.max_records` limited the split, pass the same `--limit` to
+`eval.report`.
 
 For a first smoke run, set `data.max_records` (for example 32) and pass
 `--max-steps 1` to `train.sft`/`train.grpo`; `train.baseline` accepts
@@ -79,6 +93,7 @@ Artifacts land under `runs/` (gitignored):
 - `runs/sft_best_of_n/sft_rows.jsonl`, `sft_manifest.json`
 - `runs/sft_best_of_n/` adapter, tokenizer, `sft_plan.json`
 - `runs/grpo/` adapter, tokenizer, `train_plan.json`
+- `runs/eval/*_predictions.jsonl` and `*.manifest.json` from `train.predict`
 
 The manifest records the reward weights and labels them provisional. The plan
 files record the resolved configuration used for the run.
@@ -89,8 +104,8 @@ files record the resolved configuration used for the run.
   weights. Removing a component is a single-reward ablation; `format` should
   stay so outputs remain parseable.
 - `grpo.num_generations` is the group size per prompt and must be at least 2.
-- `data.eval_split` is recorded but not wired into the trainers yet; evaluation
-  is a separate stage, not part of this scaffolding.
+- `data.eval_split` is the default split for `train.predict` but is not wired
+  into the trainers; evaluation remains a separate stage.
 - `report_to: []` keeps runs offline. Enable a tracker deliberately.
 - Starting learning rates, step budgets and generation lengths are guesses, not
   tuned values. Do not report them as results.
@@ -101,6 +116,9 @@ files record the resolved configuration used for the run.
   reward curves, win rates, VRAM numbers or cost numbers have been produced.
 - The best-of-N sampler uses the base model and strips the model's final answer
   as-is; malformed samples are dropped and counted in `sft_manifest.json`.
+- The prediction exporter is tested with injected generation only. Loading a
+  real adapter, generating predictions and measuring real latency have not been
+  run. Its latency covers the generation call, not model loading.
 - The analysis of whether the trained policy is better than baselines, and the
   human-rating validation, belong to the next stage. RQ1 remains incomplete
   until real ratings are collected and analysed.

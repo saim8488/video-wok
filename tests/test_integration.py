@@ -17,14 +17,13 @@ from pathlib import Path
 
 import yaml
 
-from eval.baselines import make_predictions
-from eval.predictions import dump_predictions
 from prompts.build_dataset import write as write_dataset
 from rewards.schema import RecordStore
 from tests.fixtures import make_record
 from train.baseline import build_sft_rows, write_baseline
 from train.config import load_reward_weights
 from train.data import load_split
+from train.predict import predict_records, write_predictions
 
 ROOT = Path(__file__).resolve().parents[1]
 TRAIN_CONFIG = ROOT / "configs" / "train.yaml"
@@ -128,11 +127,19 @@ def test_full_cpu_pipeline_from_processed_split_to_report(tmp_path, capsys):
     assert sft_plan["rows"] == len(selection.rows) == 2
 
     val_records = RecordStore.from_pickle(processed / "val.pkl").records()
-    predictions = make_predictions(val_records, "first", weights)
-    for index, row in enumerate(predictions):
-        row["latency_s"] = 0.1 + 0.05 * index
+
+    def synthetic_policy(record):
+        return json.dumps({"clip": 0, "start": 0.0})
+
+    predictions = predict_records(
+        val_records,
+        synthetic_policy,
+        source="synthetic-policy",
+        model="fixture",
+    )
     pred_path = tmp_path / "predictions.jsonl"
-    dump_predictions(pred_path, predictions)
+    write_predictions(pred_path, predictions, {"split": "val", "seed": 0})
+    assert pred_path.with_name("predictions.manifest.json").exists()
 
     eval_out = tmp_path / "runs" / "eval"
     report_main(
@@ -191,12 +198,15 @@ def test_cpu_entry_points_do_not_import_the_optional_training_stack():
         modules = [
             "eval.report", "eval.latency", "eval.cost", "eval.baselines",
             "train.config", "train.data", "train.baseline", "train.grpo",
-            "train.sft", "train.model", "rater_app.analysis",
+            "train.sft", "train.predict", "train.model", "rater_app.analysis",
         ]
         for name in modules:
             importlib.import_module(name)
 
-        for name in ["eval.report", "train.baseline", "train.grpo", "train.sft"]:
+        for name in [
+            "eval.report", "train.baseline", "train.grpo", "train.sft",
+            "train.predict",
+        ]:
             module = importlib.import_module(name)
             try:
                 module.main(["--help"])
@@ -207,7 +217,16 @@ def test_cpu_entry_points_do_not_import_the_optional_training_stack():
         print("cpu-only-ok")
         """
     )
-    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(ROOT),
+        # Keep the nested interpreter's BLAS pools small; the parent test
+        # process already holds memory and OpenBLAS can abort on allocation.
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "NUMEXPR_NUM_THREADS": "1",
+    }
     result = subprocess.run(
         [sys.executable, "-c", script],
         cwd=ROOT,

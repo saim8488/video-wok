@@ -45,17 +45,23 @@ not mean the corresponding experiment has been run.
   GPU/API cost arithmetic; `report.json`/`report.md` generation. Missing,
   duplicate or misaligned predictions are errors. Cost values stay `null` so an
   incomplete report says `unavailable`. Synthetic tests cover these paths.
+- **Policy-prediction exporter** — `train/predict.py`: loads the base model plus
+  an optional LoRA adapter, generates one completion per record with greedy or
+  seeded sampling, measures generation latency, and writes
+  `eval.report`-compatible JSONL plus a `*.manifest.json` sidecar. `--dry-run`
+  validates the config, split and adapter path without loading a model. Tested
+  with injected generation only.
 - **Reproducibility runbook** — `docs/REPRODUCIBILITY.md`: environment capture,
   deterministic settings, raw-data and feature-cache steps, dataset build,
   ratings, training/evaluation commands, artifact inventory and known gaps. It is
   a runbook, not a report of results.
 - **Integration check** — `tests/test_integration.py`: writes a processed split
   through the real dataset writer, loads it with the training contract, runs the
-  baseline/GRPO/SFT dry runs, writes best-of-N SFT targets, evaluates
-  baseline-generated predictions with latency, and verifies the CLI entry points
-  import and show help with the optional training stack blocked. CPU-only and
-  synthetic.
-- **Feature/unit/integration tests** — `tests/`: 239 tests pass on synthetic media
+  baseline/GRPO/SFT dry runs, writes best-of-N SFT targets, exports predictions
+  through `train.predict` with injected generation, evaluates them with latency,
+  and verifies the CLI entry points import and show help with the optional
+  training stack blocked. CPU-only and synthetic.
+- **Feature/unit/integration tests** — `tests/`: 261 tests pass on synthetic media
   and records.
 
 ## Implemented but not run on the real datasets
@@ -69,6 +75,8 @@ not mean the corresponding experiment has been run.
 - `eval.report` over real validation records, including the deterministic
   baselines and any recorded policy predictions. The report and `report.md` have
   been exercised only on synthetic records.
+- `train.predict` against a real adapter and model weights; it has only been
+  tested with injected generation. No real prediction JSONL exists.
 - The Phase 2 rating workflow over real validation records and with real
   participants; only synthetic records and synthetic ratings have been used.
 
@@ -82,9 +90,9 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
   entry point exists in `train/grpo.py`; no run has been performed.
 - Best-of-N-by-reward SFT targets and training. The code exists in
   `train/baseline.py` and `train/sft.py`; neither has been run on real data.
-- Candidate evaluation of a trained adapter. `eval.report` and `eval.latency`
-  are ready, but without a trained policy there are no genuine policy predictions
-  to evaluate. Recorded latency from a real run is also still missing.
+- Prediction export and candidate evaluation of a trained adapter.
+  `train.predict`, `eval.report` and `eval.latency` are ready, but no adapter has
+  been trained, so no genuine policy predictions or real latency values exist.
 - VRAM numbers (including any 8 GB target) must be measured on the actual
   hardware; none have been measured yet.
 
@@ -158,5 +166,9 @@ before relying on the environment claim in the final reproducibility docs.
   environment, seeds, commands and artifacts, and lists the remaining gaps. It
   does not contain results.
 - Phase 6: final integration check — `tests/test_integration.py` composes the
-  dataset writer, training dry runs, SFT target writer and evaluation report on
-  synthetic records. It proves the stages connect; it is not a result.
+  dataset writer, training dry runs, SFT target writer, prediction export and
+  evaluation report on synthetic records. It proves the stages connect; it is not
+  a result.
+- Follow-up: policy-prediction exporter — `train/predict.py` closes the
+  adapter-to-evaluation gap. Tested with injected generation only; a real export
+  still needs a trained adapter and model weights.

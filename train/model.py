@@ -6,6 +6,7 @@ dry-run plan) does not require torch, transformers, peft or bitsandbytes.
 from __future__ import annotations
 
 import zlib
+from pathlib import Path
 from typing import Any
 
 from prompts.build_prompt import build_messages
@@ -118,39 +119,68 @@ def generate_completions(
     *,
     n: int,
     max_new_tokens: int,
-    temperature: float,
+    temperature: float | None = None,
     top_p: float = 0.95,
     seed: int = 0,
 ) -> list[str]:
-    """Sample ``n`` completions for one prompt. Used by the best-of-N baseline."""
+    """Generate ``n`` completions for one prompt.
+
+    ``temperature=None`` uses greedy decoding; a positive temperature samples
+    and seeds the generator. Used by the best-of-N baseline and the prediction
+    exporter.
+    """
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
         raise ValueError(f"n must be a positive integer, got {n!r}")
-    if not (temperature > 0):
-        raise ValueError(f"temperature must be positive, got {temperature!r}")
+    if temperature is not None and not (temperature > 0):
+        raise ValueError(f"temperature must be positive or None, got {temperature!r}")
+    if not (0 < top_p <= 1):
+        raise ValueError(f"top_p must be in (0, 1], got {top_p!r}")
     torch = _torch()
-    torch.manual_seed(seed)
+    if temperature is not None:
+        torch.manual_seed(seed)
     text = _render_prompt(tokenizer, messages)
     inputs = tokenizer(text, return_tensors="pt")
     device = next(model.parameters()).device
     inputs = {key: value.to(device) for key, value in inputs.items()}
     prompt_length = inputs["input_ids"].shape[1]
     model.eval()
+    kwargs: dict[str, Any] = {
+        "max_new_tokens": int(max_new_tokens),
+        "pad_token_id": tokenizer.pad_token_id,
+    }
+    if temperature is None:
+        kwargs["do_sample"] = False
+    else:
+        kwargs.update(
+            do_sample=True, temperature=float(temperature), top_p=float(top_p)
+        )
     outputs: list[str] = []
     with torch.inference_mode():
         for _ in range(n):
-            generated = model.generate(
-                **inputs,
-                do_sample=True,
-                temperature=float(temperature),
-                top_p=float(top_p),
-                max_new_tokens=int(max_new_tokens),
-                pad_token_id=tokenizer.pad_token_id,
-            )
+            generated = model.generate(**inputs, **kwargs)
             new_tokens = generated[0, prompt_length:]
             outputs.append(
                 tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
             )
     return outputs
+
+
+def load_model_with_adapter(cfg: ModelConfig, adapter: str | Path):
+    """Load the base model and attach a saved LoRA adapter for inference."""
+    adapter_path = Path(adapter)
+    if not adapter_path.is_dir():
+        raise ModelSetupError(f"adapter directory not found: {adapter_path}")
+    peft = _require("peft", "adapter loading")
+    model = load_base_model(cfg, gradient_checkpointing=False)
+    tokenizer = load_tokenizer(cfg)
+    try:
+        model = peft.PeftModel.from_pretrained(model, str(adapter_path))
+    except Exception as e:  # peft raises several unrelated exception types here
+        raise ModelSetupError(
+            f"cannot load LoRA adapter from {adapter_path}: {type(e).__name__}: {e}"
+        ) from e
+    model.eval()
+    return model, tokenizer
 
 
 class ModelSampler:

@@ -188,7 +188,11 @@ loading a model or downloading weights:
 ```bash
 .venv/Scripts/python -m train.baseline --config configs/train.yaml --dry-run --limit 10
 .venv/Scripts/python -m train.grpo --config configs/train.yaml --dry-run
+.venv/Scripts/python -m train.predict --config configs/train.yaml --split val --dry-run
 ```
+
+`train.predict --dry-run` also checks that an optional `--adapter` directory
+exists. It does not load the model.
 
 `train.sft --dry-run` validates the SFT target file, so it needs an existing
 `sft_rows.jsonl` (written by a real best-of-N run) or an explicit `--rows` path;
@@ -202,6 +206,18 @@ Real run order, after a finished `data/processed` build and the optional stack:
 .venv/Scripts/python -m train.sft --config configs/train.yaml
 .venv/Scripts/python -m train.grpo --config configs/train.yaml
 ```
+
+Export one prediction per validation record for evaluation:
+
+```bash
+.venv/Scripts/python -m train.predict --config configs/train.yaml \
+  --adapter runs/grpo --split val --out runs/eval/grpo_predictions.jsonl
+```
+
+The exporter uses greedy decoding by default; pass `--temperature` to sample
+(with `--seed`). It writes `*.jsonl` plus a `*.manifest.json` sidecar recording
+the adapter, decoding settings and measured latency summary. If
+`data.max_records` limited the split, pass the same `--limit` to `eval.report`.
 
 For a smoke run, set `data.max_records` (for example 32) and pass `--max-steps 1`
 to SFT/GRPO; `train.baseline` accepts `--limit 32`. Artifacts land under `runs/`
@@ -239,11 +255,10 @@ cost is reported as `unavailable` unless a real quote or measured rate is
 supplied. `target_clip` and `reward_oracle` read hidden metadata/features and are
 upper-bound references, not deployable policies.
 
-**No real evaluation exists.** Also note the current integration gap: `train/`
-saves adapters but does not include a trained-adapter prediction exporter.
-Producing `policy_predictions.jsonl` for a trained adapter requires either adding
-that exporter or supplying predictions from an external run. Do not describe the
-synthetic baseline report as a result.
+**No real evaluation exists.** `train.predict` now exports predictions for a
+trained adapter, but it has only been exercised with injected generation. A real
+export still needs a trained adapter, the optional stack and model weights. Do
+not describe the synthetic baseline report as a result.
 
 ## 9. End-to-end order
 
@@ -254,7 +269,7 @@ synthetic baseline report as a result.
 5. Run the baseline and GRPO dry runs (CPU; no model).
 6. Install the optional GPU stack, then run best-of-N, the SFT dry run, SFT and
    GRPO.
-7. Export policy predictions for `val` (not yet implemented; see §8).
+7. Export policy predictions for `val` with `train.predict` (see §7/§8).
 8. Run `eval.report`; keep `report.json` and `report.md`.
 9. Collect human ratings and run `rater_app.analysis` (independent of training).
 10. Record the environment, seeds, manifest/report paths and exact commands used.
@@ -267,7 +282,8 @@ Gitignored, generated per run:
 - `features/cache/` — audio, motion and CLIP caches.
 - `data/processed/` — pickles, prompt JSONL and `manifest.json`.
 - `data/ratings/` — tasks, private index, ratings and analysis.
-- `runs/` — training adapters, plans, evaluation reports, environment snapshots.
+- `runs/` — training adapters, plans, exported predictions with manifests,
+  evaluation reports and environment snapshots.
 
 Only code, configs, tests and documentation are committed. A result should be
 reported with the manifests and report paths that produced it, not copied numbers
@@ -293,8 +309,9 @@ without context.
   deliberately leaves prices `null`.
 - Human ratings do not exist; RQ1 is incomplete and reward weights remain
   provisional.
-- A trained-adapter prediction exporter is not implemented, so the candidate
-  evaluation path has only been exercised with synthetic/baseline predictions.
+- The prediction exporter (`train.predict`) is implemented but has only been
+  tested with injected generation. Loading a real adapter, exporting predictions
+  and measuring real latency have not been run.
 
 ## 12. Verification
 
@@ -303,12 +320,13 @@ without context.
 .venv/Scripts/python -m pytest -q tests/test_integration.py
 .venv/Scripts/python -m eval.report --help
 .venv/Scripts/python -m train.grpo --help
+.venv/Scripts/python -m train.predict --help
 .venv/Scripts/python -m rater_app.analysis --help
 ```
 
-The suite currently reports 239 passing tests on this checkout, all on synthetic
+The suite currently reports 261 passing tests on this checkout, all on synthetic
 media/records. `tests/test_integration.py` composes the dataset writer, training
-dry runs, SFT target writer and evaluation report, and checks that the CPU entry
-points import without the optional training stack. That proves the code paths and
-their wiring, not the experiments. The integration check is CPU-only and does not
-download datasets or model weights.
+dry runs, SFT target writer, prediction export and evaluation report, and checks
+that the CPU entry points import without the optional training stack. That proves
+the code paths and their wiring, not the experiments. The integration check is
+CPU-only and does not download datasets or model weights.

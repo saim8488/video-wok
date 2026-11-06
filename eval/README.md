@@ -8,7 +8,8 @@ measurement. Reward weights remain provisional and RQ1 is not complete.
 The harness itself runs on a CPU-only checkout. Producing real numbers needs a
 finished `data/processed` build and, for candidate metrics, a trained policy (or
 at least recorded policy predictions). Baselines can be evaluated without a
-model.
+model. `train.predict` is the included exporter for a trained adapter (it has
+not been run against a real adapter).
 
 ## What exists
 
@@ -43,6 +44,14 @@ One JSON object per line:
 
 An unparseable completion is kept and scored with the same `INVALID_PENALTY`
 (-1.0) as training, so the parse rate is visible instead of hidden.
+
+`train.predict` writes exactly this format: one row per record with a measured
+`latency_s`, plus a `*.manifest.json` sidecar. Greedy decoding is the default.
+
+```powershell
+.venv\Scripts\python -m train.predict --config configs/train.yaml `
+  --adapter runs/grpo --split val --out runs/eval/grpo_predictions.jsonl
+```
 
 ## Run
 
@@ -147,8 +156,9 @@ and are loaded through the same validator as training.
 - No real-data evaluation, ablation, baseline run or comparison exists. No
   reward means, parse rates, win rates, latency values or costs have been
   produced.
-- There is no trained adapter, so candidate metrics cannot be computed until a
-  policy has been trained and run (or predictions are supplied from elsewhere).
+- There is no trained adapter here. `train.predict` can export candidate
+  predictions once one exists, but the exporter has only been tested with
+  injected generation, not a real model.
 - The report evaluates the hidden media reward, not human preference. RQ1 stays
   incomplete until real ratings are collected and analysed.
 - The oracle grid is finite (`oracle_step`); it is an approximate upper bound,
