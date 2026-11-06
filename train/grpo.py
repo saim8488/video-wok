@@ -124,6 +124,13 @@ def build_trainer(cfg: TrainConfig, split: SplitData, *, max_steps: int | None =
             "cannot be disabled; install a TRL version that supports it"
         )
     config_kwargs["chat_template_kwargs"] = {"enable_thinking": False}
+    # TRL takes per-component weights on the config, ordered like reward_funcs.
+    if not _supports(config_params, "reward_weights"):
+        raise GRPOSetupError(
+            "trl.GRPOConfig has no reward_weights argument; "
+            "pin a TRL version that supports per-component reward weights"
+        )
+    config_kwargs["reward_weights"] = list(reward_weights)
     args = trl.GRPOConfig(**config_kwargs)
 
     trainer_params = _params(trl.GRPOTrainer.__init__)
@@ -144,12 +151,6 @@ def build_trainer(cfg: TrainConfig, split: SplitData, *, max_steps: int | None =
             "trl.GRPOTrainer accepts neither 'processing_class' nor 'tokenizer'; "
             "adapt train/grpo.py to the installed API"
         )
-    if not _supports(trainer_params, "reward_weights"):
-        raise GRPOSetupError(
-            "this TRL version has no reward_weights argument on GRPOTrainer; "
-            "pin a version that supports per-component reward weights"
-        )
-    trainer_kwargs["reward_weights"] = reward_weights
     return trl.GRPOTrainer(**trainer_kwargs), tokenizer
 
 
