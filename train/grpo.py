@@ -115,6 +115,15 @@ def build_trainer(cfg: TrainConfig, split: SplitData, *, max_steps: int | None =
     }
     if _supports(config_params, "max_prompt_length"):
         config_kwargs["max_prompt_length"] = cfg.grpo.max_prompt_length
+    # TRL renders the conversational prompts itself. Qwen3 defaults to thinking
+    # mode, which would spend the short completion budget on <think> text and
+    # train on a different prompt format than train.predict/train.baseline use.
+    if not _supports(config_params, "chat_template_kwargs"):
+        raise GRPOSetupError(
+            "trl.GRPOConfig has no chat_template_kwargs, so Qwen3 thinking mode "
+            "cannot be disabled; install a TRL version that supports it"
+        )
+    config_kwargs["chat_template_kwargs"] = {"enable_thinking": False}
     args = trl.GRPOConfig(**config_kwargs)
 
     trainer_params = _params(trl.GRPOTrainer.__init__)

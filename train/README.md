@@ -104,6 +104,10 @@ files record the resolved configuration used for the run.
   weights. Removing a component is a single-reward ablation; `format` should
   stay so outputs remain parseable.
 - `grpo.num_generations` is the group size per prompt and must be at least 2.
+- GRPO passes `chat_template_kwargs={"enable_thinking": False}` so Qwen3 does
+  not open with a `<think>` block; this matches the prompt format used by
+  `train.baseline` and `train.predict`. A TRL version without
+  `GRPOConfig.chat_template_kwargs` is rejected with an explicit error.
 - `data.eval_split` is the default split for `train.predict` but is not wired
   into the trainers; evaluation remains a separate stage.
 - `report_to: []` keeps runs offline. Enable a tracker deliberately.
