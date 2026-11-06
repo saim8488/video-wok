@@ -1,0 +1,65 @@
+# Training configuration. These are starting points, not tuned results.
+# Nothing here has been run on real data or a GPU yet.
+#
+# Paths are relative to the repository root. The optional training dependencies
+# are listed in requirements-train.txt.
+
+model:
+  id: Qwen/Qwen3-1.7B
+  trust_remote_code: false
+  dtype: bfloat16
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_use_double_quant: true
+  bnb_4bit_compute_dtype: bfloat16
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+data:
+  processed_dir: data/processed
+  train_split: train
+  eval_split: val
+  # Set to an integer for a small smoke run; null uses every record.
+  max_records: null
+
+rewards:
+  config: configs/rewards.yaml
+  # `format` must be present for parseable outputs. Remove components to run an
+  # ablation; the matching weights are applied in this order.
+  names: [semantic, energy, duration, cut, format]
+
+grpo:
+  output_dir: runs/grpo
+  seed: 0
+  learning_rate: 1.0e-5
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  num_generations: 4
+  max_prompt_length: 512
+  max_completion_length: 128
+  temperature: 0.9
+  max_steps: 500
+  logging_steps: 10
+  save_steps: 100
+  gradient_checkpointing: true
+  bf16: true
+  report_to: []
+
+sft:
+  output_dir: runs/sft_best_of_n
+  best_of_n: 8
+  seed: 0
+  learning_rate: 1.0e-5
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  max_length: 640
+  max_steps: 300
+  logging_steps: 10
+  save_steps: 100
+  gradient_checkpointing: true
+  bf16: true
+  report_to: []

@@ -31,7 +31,13 @@ not mean the corresponding experiment has been run.
   ordinal Krippendorff's alpha; per-signal task-level associations; and explicit
   missing/invalid-data reporting. Synthetic tests cover hidden-field exclusion,
   validation, persistence/export, statistics and one HTTP round trip.
-- **Feature/unit tests** — `tests/`: 111 tests pass on synthetic media and records.
+- **Training scaffolding** — `train/` and `configs/train.yaml`: strict config and
+  reward-weight validation; pickle/prompt alignment plus prompt-integrity checks;
+  reward wiring for TRL; best-of-N-by-reward SFT target selection and manifests;
+  GRPO and SFT entry points with lazy optional imports. Dry runs validate the
+  config, dataset, prompts and rewards without loading a model. Synthetic tests
+  cover the config, dataset contract, selection and target validation.
+- **Feature/unit tests** — `tests/`: 139 tests pass on synthetic media and records.
 
 ## Implemented but not run on the real datasets
 
@@ -50,8 +56,10 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
 
 - CLIP video/caption embedding cache (`open_clip` ViT-B-32). This is the only
   feature step that needs torch; it was not installed or run here.
-- GRPO training for Qwen3-1.7B with 4-bit LoRA and short sequences (Phase 3).
-- Best-of-N-by-reward SFT baseline (Phase 3).
+- GRPO training for Qwen3-1.7B with 4-bit LoRA and short sequences. The
+  entry point exists in `train/grpo.py`; no run has been performed.
+- Best-of-N-by-reward SFT targets and training. The code exists in
+  `train/baseline.py` and `train/sft.py`; neither has been run on real data.
 - VRAM numbers (including any 8 GB target) must be measured on the actual
   hardware; none have been measured yet.
 
@@ -79,6 +87,17 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
   train split to avoid transductive leakage.
 - Reward weights in `configs/rewards.yaml` are provisional until human
   validation; they are not evidence of the final objective.
+- The training stack (`torch`, `transformers`, TRL, `peft`, `bitsandbytes`,
+  `datasets`, `accelerate`) is optional and not installed in this checkout.
+  `requirements-train.txt` lists lower bounds only; exact versions must be
+  frozen after a first successful run. The entry points inspect library
+  signatures and fail with an explicit error instead of silently dropping
+  settings when an installed API differs.
+- No training job, ablation, evaluation or baseline run exists. There are no
+  loss or reward curves, win rates, VRAM measurements or cost numbers, and the
+  starting hyperparameters in `configs/train.yaml` are not tuned results.
+- `data.eval_split` is recorded in the training config but is not wired into the
+  trainers yet; evaluation remains a separate stage.
 - The Phase 2 rating server is a local, supervised tool with no authentication
   or TLS and binds to `127.0.0.1` by default. Task order is deterministic, so
   randomising order for a real study remains open.

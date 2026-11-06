@@ -9,10 +9,11 @@ The policy sees only cheap text: captions, durations, coarse motion buckets, bea
 Rewards are computed from the real media, which the model never sees: CLIP similarity, motion energy, duration fit and cut alignment.
 The model has to learn to predict what the expensive signals would say.
 
-Status: the data pipeline, rewards and the Phase 2 human-rating workflow are implemented and
-unit-tested on synthetic inputs. No real-data feature run, training, human-rating study or
-evaluation has been completed yet. RQ1 is not complete. See [docs/BACKLOG.md](docs/BACKLOG.md)
-for what still needs data, GPU access, API budget or participants.
+Status: the data pipeline, rewards, human-rating workflow and training scaffolding are implemented
+and unit-tested on synthetic inputs. No real-data feature run, training job, human-rating study or
+evaluation has been completed yet. Training entry points exist but have not been run on a GPU, so
+there are no training results. RQ1 is not complete. See [docs/BACKLOG.md](docs/BACKLOG.md) for what
+still needs data, GPU access, API budget or participants.
 
 - Status and next steps: [docs/BACKLOG.md](docs/BACKLOG.md)
 - Related work and how this differs from RefineCut: [docs/related_work.md](docs/related_work.md)
@@ -94,6 +95,17 @@ Feature extractors verify every cache they reuse and report per-file failures. A
 
 The server is for local, supervised use only (no authentication or TLS). Reward weights remain provisional until real ratings have been collected and analysed; the analysis report always says RQ1 is incomplete. See [rater_app/README.md](rater_app/README.md) for the full workflow and limitations.
 
+## Training (scaffolding only)
+
+`train/` contains strict config loading, dataset/prompt contract checks, reward wiring, best-of-N-by-reward SFT target selection, and GRPO/SFT entry points. The heavy stack is optional (`requirements-train.txt`); nothing has been trained yet.
+
+```bash
+.venv/Scripts/python -m train.grpo --config configs/train.yaml --dry-run
+.venv/Scripts/python -m train.baseline --config configs/train.yaml --dry-run --limit 10
+```
+
+The dry runs validate the config, processed dataset and rewards without loading a model. Real runs require CUDA torch, TRL/peft/bitsandbytes, the Qwen3-1.7B weights and a completed `data/processed` build. See [train/README.md](train/README.md) for the install/run order, configuration and limitations.
+
 ## Layout
 
 ```
@@ -106,6 +118,7 @@ tests/      reward unit tests, cache/dataset validation, prompt-leakage guard, f
 agent_tools/ tool registry (OpenAI/Qwen function-calling schemas) and the fuse_* tools
 fuse/       vendored Fuse app: FastAPI backend + React UI; outputs land in fuse/backend/outputs/
 eval/       dataset sanity check and reward-oracle baselines
-rater_app/  Phase 2 human-rating task builder, local server, storage, export and analysis
-train/ notebooks/   not started; see docs/BACKLOG.md
+rater_app/  human-rating task builder, local server, storage, export and analysis
+train/      GRPO and best-of-N SFT scaffolding (config, data checks, entry points)
+notebooks/  not started; see docs/BACKLOG.md
 ```
