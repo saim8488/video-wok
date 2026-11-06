@@ -25,7 +25,13 @@ not mean the corresponding experiment has been run.
   record store, TRL prompt JSONL and `manifest.json`.
 - **Prompt-leakage guard** — `tests/test_prompt_leakage.py` checks that hidden
   embeddings, motion curves, clip ids and reward scores never reach the prompt.
-- **Feature/unit tests** — `tests/`: 83 tests pass on synthetic media and records.
+- **Human-rating workflow** — `rater_app/`: deterministic task generation with a
+  rater-visible `tasks.json` and a private `task_index.json`; a localhost stdlib
+  server; append-only JSONL ratings with duplicate detection and CSV export;
+  ordinal Krippendorff's alpha; per-signal task-level associations; and explicit
+  missing/invalid-data reporting. Synthetic tests cover hidden-field exclusion,
+  validation, persistence/export, statistics and one HTTP round trip.
+- **Feature/unit tests** — `tests/`: 111 tests pass on synthetic media and records.
 
 ## Implemented but not run on the real datasets
 
@@ -35,6 +41,8 @@ not mean the corresponding experiment has been run.
 - Real feature caches for MSR-VTT and FMA.
 - End-to-end `prompts.build_dataset` over real caches.
 - `eval/sanity_check.py` over real validation records.
+- The Phase 2 rating workflow over real validation records and with real
+  participants; only synthetic records and synthetic ratings have been used.
 
 These need the datasets in `data/raw/` and enough disk for extracted archives.
 
@@ -49,9 +57,8 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
 
 ## Requires human participants
 
-- Rater workflow in `rater_app/` (Phase 2): decisions without hidden scores,
-  rater ids, persistence/export, inter-rater reliability.
-- RQ1 reward validation against aggregated human ratings. **RQ1 is not complete**
+- Collecting real ratings with `rater_app/`, running `rater_app.analysis`, and
+  using the results to revise or validate reward weights. **RQ1 is not complete**
   until real ratings have been collected and analysed; no ratings exist yet.
 
 ## Requires paid API or cloud budget
@@ -72,6 +79,11 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
   train split to avoid transductive leakage.
 - Reward weights in `configs/rewards.yaml` are provisional until human
   validation; they are not evidence of the final objective.
+- The Phase 2 rating server is a local, supervised tool with no authentication
+  or TLS and binds to `127.0.0.1` by default. Task order is deterministic, so
+  randomising order for a real study remains open.
+- The analysis measures task-level association, not causation or validated
+  reward weights. A synthetic rating file cannot establish RQ1.
 - The project does **not** claim to be the first RLVR video-editing model. The
   contribution is a small text-only policy trained with hidden, media-derived
   rewards and evaluated against human ratings, within the reviewed literature.

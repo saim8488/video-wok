@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>video-wok human rating</title>
+<style>
+  :root {
+    --ink: #17212b;
+    --muted: #5b6875;
+    --line: #d8dee5;
+    --bg: #f5f7f9;
+    --card: #ffffff;
+    --accent: #1f6feb;
+    --accent-soft: #e8f0fe;
+    --good: #1a7f4b;
+    --bad: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.45;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    padding: 18px 24px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; color: var(--muted); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 18px;
+  }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .hidden { display: none !important; }
+  label { font-weight: 600; }
+  input[type=text], textarea {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    color: inherit;
+    background: #fff;
+  }
+  input[type=text]:focus, textarea:focus {
+    outline: 2px solid var(--accent-soft);
+    border-color: var(--accent);
+  }
+  textarea { min-height: 80px; resize: vertical; }
+  button, .button {
+    display: inline-block;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    padding: 10px 16px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.secondary { background: #e9edf2; color: var(--ink); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .progress { font-weight: 600; color: var(--muted); }
+  .error {
+    color: var(--bad);
+    background: #fef3f2;
+    border: 1px solid #fecdca;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 12px;
+  }
+  .task-title {
+    font-size: 20px;
+    margin: 0 0 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .meta { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 16px; }
+  .meta div { color: var(--muted); }
+  .meta strong { color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 9px 8px; vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr.proposed td { background: var(--accent-soft); }
+  tr.proposed td:first-child { font-weight: 700; }
+  .proposal {
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 12px 14px;
+    border-radius: 8px;
+    margin-bottom: 18px;
+  }
+  .proposal strong { font-size: 17px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  legend { font-weight: 700; margin-bottom: 8px; }
+  .scale { display: flex; gap: 8px; flex-wrap: wrap; }
+  .scale label {
+    flex: 1 1 120px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    font-weight: 500;
+    cursor: pointer;
+    background: #fff;
+  }
+  .scale label:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .scale input { margin-right: 5px; }
+  .scale small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .footer-note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  @media (max-width: 600px) {
+    main { padding: 14px; }
+    .card { padding: 16px; }
+    th, td { padding: 7px 5px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>video-wok human rating</h1>
+  <p>Rate proposed cuts for short-form music montages. Automatic reward scores are hidden from this page.</p>
+</header>
+
+<main>
+  <section id="start-panel" class="card">
+    <h2 style="margin-top:0">Before you start</h2>
+    <p>You will see a storyboard line, beat information and a set of candidate clips. One proposed cut is highlighted. Give it a rating from 1 (clearly wrong) to 5 (clearly best) based on how well it fits the storyboard line, beat and segment duration.</p>
+    <p class="muted small">Your rater ID is stored with your ratings so the analysis can check inter-rater agreement. Do not use your real name if you prefer to stay anonymous.</p>
+    <form id="start-form">
+      <label for="rater-id">Rater ID</label>
+      <input id="rater-id" type="text" name="rater_id" autocomplete="off" spellcheck="false" maxlength="64" placeholder="e.g. rater-01" required>
+      <div class="row" style="margin-top:14px">
+        <button id="start-button" type="submit">Start rating</button>
+        <span class="muted small">Ratings are saved locally on this machine.</span>
+      </div>
+      <div id="start-error" class="error hidden" role="alert"></div>
+    </form>
+  </section>
+
+  <section id="rating-panel" class="card hidden">
+    <div class="row" style="justify-content:space-between;margin-bottom:14px">
+      <span id="progress" class="progress"></span>
+      <span id="rater-label" class="muted small"></span>
+    </div>
+
+    <h2 id="storyboard" class="task-title"></h2>
+    <div class="meta">
+      <div>Beat strength: <strong id="beat-strength"></strong></div>
+      <div>Segment duration: <strong id="target-duration"></strong></div>
+      <div>Candidate count: <strong id="candidate-count"></strong></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>#</th><th>Candidate caption</th><th>Duration</th><th>Motion</th></tr>
+      </thead>
+      <tbody id="candidates"></tbody>
+    </table>
+
+    <div class="proposal">
+      <div class="muted small">Proposed cut</div>
+      <strong id="proposal-text"></strong>
+      <div id="proposal-detail" class="small"></div>
+    </div>
+
+    <form id="rating-form">
+      <fieldset>
+        <legend>How good is this proposed cut?</legend>
+        <div class="scale">
+          <label><input type="radio" name="rating" value="1">1<small>clearly wrong</small></label>
+          <label><input type="radio" name="rating" value="2">2<small>weak</small></label>
+          <label><input type="radio" name="rating" value="3">3<small>acceptable</small></label>
+          <label><input type="radio" name="rating" value="4">4<small>good</small></label>
+          <label><input type="radio" name="rating" value="5">5<small>clearly best</small></label>
+        </div>
+      </fieldset>
+
+      <label for="comment">Optional comment</label>
+      <textarea id="comment" maxlength="1000" placeholder="Anything the analysis should know about this decision?"></textarea>
+
+      <div class="row" style="margin-top:14px">
+        <button id="submit-button" type="submit">Save rating and continue</button>
+        <span id="save-status" class="muted small" aria-live="polite"></span>
+      </div>
+      <div id="rating-error" class="error hidden" role="alert"></div>
+    </form>
+    <p class="footer-note">No automatic reward score, embedding or motion curve is shown on this page or sent to your browser.</p>
+  </section>
+
+  <section id="done-panel" class="card hidden">
+    <h2 style="margin-top:0">All caught up</h2>
+    <p id="done-text"></p>
+    <p class="muted">You can close this tab, or download the collected ratings for analysis.</p>
+    <div class="row">
+      <a class="button" href="/api/export.csv">Download ratings CSV</a>
+      <button id="restart-button" class="secondary" type="button">Rate as another rater</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const state = {
+    raterId: "",
+    tasks: [],
+    ratings: new Map(),
+    queue: [],
+    pos: 0,
+    doneCount: 0
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function showError(el, message) {
+    el.textContent = message;
+    el.classList.remove("hidden");
+  }
+
+  function hideError(el) {
+    el.textContent = "";
+    el.classList.add("hidden");
+  }
+
+  async function fetchJson(url, options) {
+    const response = await fetch(url, options);
+    let payload = null;
+    try { payload = await response.json(); } catch (_) { /* non-JSON error body */ }
+    if (!response.ok) {
+      const message = payload && payload.error ? payload.error : "Request failed (" + response.status + ")";
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return payload;
+  }
+
+  function setPanel(name) {
+    $("start-panel").classList.toggle("hidden", name !== "start");
+    $("rating-panel").classList.toggle("hidden", name !== "rating");
+    $("done-panel").classList.toggle("hidden", name !== "done");
+  }
+
+  function renderTask() {
+    const task = state.queue[state.pos];
+    if (!task) { showDone(); return; }
+
+    $("progress").textContent = "Rated " + state.doneCount + " of " + state.tasks.length + " tasks";
+    $("rater-label").textContent = "Rater: " + state.raterId;
+    $("storyboard").textContent = task.storyboard_text;
+    $("beat-strength").textContent = Number(task.beat_strength).toFixed(2) + " / 1.00";
+    $("target-duration").textContent = Number(task.target_duration).toFixed(2) + " s";
+    $("candidate-count").textContent = String(task.candidates.length);
+
+    const tbody = $("candidates");
+    tbody.replaceChildren();
+    task.candidates.forEach(function (candidate) {
+      const tr = document.createElement("tr");
+      if (candidate.index === task.proposal.clip) tr.className = "proposed";
+      const idx = document.createElement("td");
+      idx.textContent = "[" + candidate.index + "]";
+      const caption = document.createElement("td");
+      caption.textContent = candidate.caption;
+      const duration = document.createElement("td");
+      duration.textContent = Number(candidate.duration).toFixed(2) + " s";
+      const motion = document.createElement("td");
+      motion.textContent = candidate.motion_bucket;
+      tr.append(idx, caption, duration, motion);
+      tbody.append(tr);
+    });
+
+    const proposed = task.candidates.find(function (c) { return c.index === task.proposal.clip; });
+    const start = Number(task.proposal.start);
+    $("proposal-text").textContent = "Candidate [" + task.proposal.clip + "] at start " + start.toFixed(2) + " s";
+    $("proposal-detail").textContent = proposed ? proposed.caption : "";
+
+    const form = $("rating-form");
+    form.reset();
+    $("submit-button").disabled = false;
+    $("save-status").textContent = "";
+    hideError($("rating-error"));
+    setPanel("rating");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function showDone() {
+    setPanel("done");
+    $("done-text").textContent =
+      "You rated " + state.doneCount + " of " + state.tasks.length +
+      " tasks as " + state.raterId + ".";
+  }
+
+  async function startRating(event) {
+    event.preventDefault();
+    hideError($("start-error"));
+    const raterId = $("rater-id").value.trim();
+    if (!raterId) {
+      showError($("start-error"), "Enter a rater ID first.");
+      return;
+    }
+    const button = $("start-button");
+    button.disabled = true;
+    try {
+      const results = await Promise.all([
+        fetchJson("/api/tasks"),
+        fetchJson("/api/ratings?rater_id=" + encodeURIComponent(raterId))
+      ]);
+      const tasksPayload = results[0];
+      const ratingsPayload = results[1];
+      if (!tasksPayload.tasks || !tasksPayload.tasks.length) {
+        throw new Error("No rating tasks are available. Ask the study organiser to build tasks.json.");
+      }
+      state.raterId = raterId;
+      state.tasks = tasksPayload.tasks;
+      state.ratings = new Map(ratingsPayload.ratings.map(function (r) { return [r.task_id, r]; }));
+      state.queue = state.tasks.filter(function (t) { return !state.ratings.has(t.task_id); });
+      state.pos = 0;
+      state.doneCount = state.tasks.filter(function (t) { return state.ratings.has(t.task_id); }).length;
+      if (!state.queue.length) { showDone(); return; }
+      renderTask();
+    } catch (error) {
+      showError($("start-error"), error.message || "Could not start the rating session.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function submitRating(event) {
+    event.preventDefault();
+    hideError($("rating-error"));
+    const task = state.queue[state.pos];
+    if (!task) return;
+    const checked = document.querySelector('input[name="rating"]:checked');
+    if (!checked) {
+      showError($("rating-error"), "Choose a rating from 1 to 5 before saving.");
+      return;
+    }
+    const button = $("submit-button");
+    button.disabled = true;
+    $("save-status").textContent = "Saving…";
+    try {
+      const payload = await fetchJson("/api/ratings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          task_id: task.task_id,
+          rater_id: state.raterId,
+          rating: Number(checked.value),
+          comment: $("comment").value
+        })
+      });
+      state.ratings.set(task.task_id, payload.rating);
+      state.doneCount += 1;
+      state.pos += 1;
+      $("save-status").textContent = "Saved.";
+      if (state.pos >= state.queue.length) { showDone(); return; }
+      renderTask();
+    } catch (error) {
+      if (error.status === 409) {
+        state.ratings.set(task.task_id, { task_id: task.task_id });
+        state.doneCount += 1;
+        state.pos += 1;
+        $("save-status").textContent = "Already rated; continuing.";
+        if (state.pos >= state.queue.length) { showDone(); return; }
+        renderTask();
+        return;
+      }
+      showError($("rating-error"), error.message || "Could not save the rating.");
+      button.disabled = false;
+      $("save-status").textContent = "";
+    }
+  }
+
+  $("start-form").addEventListener("submit", startRating);
+  $("rating-form").addEventListener("submit", submitRating);
+  $("restart-button").addEventListener("click", function () {
+    state.raterId = "";
+    state.tasks = [];
+    state.ratings = new Map();
+    state.queue = [];
+    state.pos = 0;
+    state.doneCount = 0;
+    $("rater-id").value = "";
+    hideError($("start-error"));
+    setPanel("start");
+  });
+})();
+</script>
+</body>
+</html>

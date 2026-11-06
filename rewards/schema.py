@@ -84,6 +84,10 @@ class RecordStore:
     def __contains__(self, record_id: object) -> bool:
         return record_id in self._by_id
 
+    def records(self) -> list[DecisionRecord]:
+        """All records in insertion order (copy, so callers cannot mutate the store)."""
+        return list(self._by_id.values())
+
     def __len__(self) -> int:
         return len(self._by_id)
 

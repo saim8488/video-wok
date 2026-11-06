@@ -9,9 +9,10 @@ The policy sees only cheap text: captions, durations, coarse motion buckets, bea
 Rewards are computed from the real media, which the model never sees: CLIP similarity, motion energy, duration fit and cut alignment.
 The model has to learn to predict what the expensive signals would say.
 
-Status: the data pipeline and rewards are implemented and unit-tested on synthetic inputs. No real-data
-feature run, training, human-rating study or evaluation has been completed yet. See
-[docs/BACKLOG.md](docs/BACKLOG.md) for what still needs data, GPU access, API budget or participants.
+Status: the data pipeline, rewards and the Phase 2 human-rating workflow are implemented and
+unit-tested on synthetic inputs. No real-data feature run, training, human-rating study or
+evaluation has been completed yet. RQ1 is not complete. See [docs/BACKLOG.md](docs/BACKLOG.md)
+for what still needs data, GPU access, API budget or participants.
 
 - Status and next steps: [docs/BACKLOG.md](docs/BACKLOG.md)
 - Related work and how this differs from RefineCut: [docs/related_work.md](docs/related_work.md)
@@ -78,6 +79,21 @@ CLIP needs a CUDA torch build: `uv pip install --python .venv torch torchvision 
 
 Feature extractors verify every cache they reuse and report per-file failures. Add `--max-failures N` to accept up to `N` known-bad videos/tracks; otherwise a failure exits non-zero (successful caches are kept, so a re-run retries only the failures). `prompts.build_dataset` refuses to build from inconsistent caption/CLIP/motion/audio caches and writes `data/processed/manifest.json` with split counts, exclusions and the train-only normalisation reference.
 
+## Human rating (Phase 2)
+
+`rater_app/` collects human quality ratings without exposing hidden reward scores or features. It writes rater-visible `tasks.json`, keeps the private task index separate, serves a local rating page, persists ratings as append-only JSONL, exports CSV, and computes ordinal Krippendorff's alpha plus per-signal associations with aggregated ratings.
+
+```bash
+.venv/Scripts/python -m rater_app.tasks --records data/processed/val.pkl --out data/ratings
+.venv/Scripts/python -m rater_app.server --tasks data/ratings/tasks.json --ratings data/ratings/ratings.jsonl
+# open http://127.0.0.1:8000/ in a browser
+.venv/Scripts/python -m rater_app.analysis --records data/processed/val.pkl \
+  --tasks data/ratings/tasks.json --index data/ratings/task_index.json \
+  --ratings data/ratings/ratings.jsonl --weights configs/rewards.yaml
+```
+
+The server is for local, supervised use only (no authentication or TLS). Reward weights remain provisional until real ratings have been collected and analysed; the analysis report always says RQ1 is incomplete. See [rater_app/README.md](rater_app/README.md) for the full workflow and limitations.
+
 ## Layout
 
 ```
@@ -90,5 +106,6 @@ tests/      reward unit tests, cache/dataset validation, prompt-leakage guard, f
 agent_tools/ tool registry (OpenAI/Qwen function-calling schemas) and the fuse_* tools
 fuse/       vendored Fuse app: FastAPI backend + React UI; outputs land in fuse/backend/outputs/
 eval/       dataset sanity check and reward-oracle baselines
-train/ rater_app/ notebooks/   not started; see docs/BACKLOG.md
+rater_app/  Phase 2 human-rating task builder, local server, storage, export and analysis
+train/ notebooks/   not started; see docs/BACKLOG.md
 ```
