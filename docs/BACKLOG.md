@@ -49,7 +49,14 @@ not mean the corresponding experiment has been run.
   deterministic settings, raw-data and feature-cache steps, dataset build,
   ratings, training/evaluation commands, artifact inventory and known gaps. It is
   a runbook, not a report of results.
-- **Feature/unit tests** — `tests/`: 236 tests pass on synthetic media and records.
+- **Integration check** — `tests/test_integration.py`: writes a processed split
+  through the real dataset writer, loads it with the training contract, runs the
+  baseline/GRPO/SFT dry runs, writes best-of-N SFT targets, evaluates
+  baseline-generated predictions with latency, and verifies the CLI entry points
+  import and show help with the optional training stack blocked. CPU-only and
+  synthetic.
+- **Feature/unit/integration tests** — `tests/`: 239 tests pass on synthetic media
+  and records.
 
 ## Implemented but not run on the real datasets
 
@@ -150,4 +157,6 @@ before relying on the environment claim in the final reproducibility docs.
 - Phase 5: reproducibility documentation — `docs/REPRODUCIBILITY.md` records the
   environment, seeds, commands and artifacts, and lists the remaining gaps. It
   does not contain results.
-- Phase 6: final integration check.
+- Phase 6: final integration check — `tests/test_integration.py` composes the
+  dataset writer, training dry runs, SFT target writer and evaluation report on
+  synthetic records. It proves the stages connect; it is not a result.

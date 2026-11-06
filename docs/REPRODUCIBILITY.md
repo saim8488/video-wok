@@ -300,11 +300,15 @@ without context.
 
 ```bash
 .venv/Scripts/python -m pytest -q
+.venv/Scripts/python -m pytest -q tests/test_integration.py
 .venv/Scripts/python -m eval.report --help
 .venv/Scripts/python -m train.grpo --help
 .venv/Scripts/python -m rater_app.analysis --help
 ```
 
-The suite currently reports 236 passing tests on this checkout, all on synthetic
-media/records. That proves the code paths, not the experiments. The final
-integration check is CPU-only and does not download datasets or model weights.
+The suite currently reports 239 passing tests on this checkout, all on synthetic
+media/records. `tests/test_integration.py` composes the dataset writer, training
+dry runs, SFT target writer and evaluation report, and checks that the CPU entry
+points import without the optional training stack. That proves the code paths and
+their wiring, not the experiments. The integration check is CPU-only and does not
+download datasets or model weights.
