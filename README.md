@@ -17,6 +17,7 @@ evaluation results. RQ1 is not complete. See [docs/BACKLOG.md](docs/BACKLOG.md) 
 data, GPU access, API budget or participants.
 
 - Status and next steps: [docs/BACKLOG.md](docs/BACKLOG.md)
+- Reproducibility runbook: [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)
 - Related work and how this differs from RefineCut: [docs/related_work.md](docs/related_work.md)
 
 ## Setup
@@ -125,6 +126,7 @@ No evaluation has been run on real data, so the repository contains no reward me
 ```
 configs/    reward weights, training settings and evaluation settings (all provisional)
 data/       download script; raw/ is gitignored
+docs/       status, reproducibility runbook and related-work notes
 features/   beat, motion and CLIP extractors + validated cache I/O -> features/cache/
 rewards/    one file per reward, weighted sum, TRL GRPOTrainer adapter
 prompts/    prompt builder (visible fields only) and decision-dataset builder

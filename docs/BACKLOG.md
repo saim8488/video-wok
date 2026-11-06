@@ -45,6 +45,10 @@ not mean the corresponding experiment has been run.
   GPU/API cost arithmetic; `report.json`/`report.md` generation. Missing,
   duplicate or misaligned predictions are errors. Cost values stay `null` so an
   incomplete report says `unavailable`. Synthetic tests cover these paths.
+- **Reproducibility runbook** — `docs/REPRODUCIBILITY.md`: environment capture,
+  deterministic settings, raw-data and feature-cache steps, dataset build,
+  ratings, training/evaluation commands, artifact inventory and known gaps. It is
+  a runbook, not a report of results.
 - **Feature/unit tests** — `tests/`: 236 tests pass on synthetic media and records.
 
 ## Implemented but not run on the real datasets
@@ -143,5 +147,7 @@ before relying on the environment claim in the final reproducibility docs.
   Harness implemented and tested on synthetic records; real reports still need
   a processed dataset, a trained policy (for candidate metrics) and explicit cost
   assumptions.
-- Phase 5: reproducibility documentation.
+- Phase 5: reproducibility documentation — `docs/REPRODUCIBILITY.md` records the
+  environment, seeds, commands and artifacts, and lists the remaining gaps. It
+  does not contain results.
 - Phase 6: final integration check.
