@@ -55,9 +55,21 @@ def test_motion_is_zero_then_high(square_video):
     assert fps == pytest.approx(8.0)
     assert dur == pytest.approx(4.0, abs=0.1)
     half = len(curve) // 2
-    assert curve[0] == curve[1]
+    assert curve[0] == curve[1] == curve[2]
     assert curve[1:half - 1].max() < 0.5
     assert curve[half + 1 :].mean() > 2.0
+
+
+def test_pad_leading_removes_fake_start_onset():
+    from features.motion import pad_leading
+
+    raw = np.array([0.0, 0.1, 5.0, 4.0, 6.0])  # 0 and a near-duplicate, then real motion
+    padded = pad_leading(raw)
+    assert padded.tolist() == [5.0, 5.0, 5.0, 4.0, 6.0]
+    assert np.diff(padded)[:2].max() == 0.0
+    assert pad_leading(padded).tolist() == padded.tolist()  # idempotent
+    assert pad_leading(np.array([0.0, 3.0])).tolist() == [3.0, 3.0]  # short curve
+    assert raw[0] == 0.0  # input untouched
 
 
 def test_normalise_and_buckets():

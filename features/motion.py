@@ -24,10 +24,30 @@ from features.cache_io import CacheError, find_sources, load_npz, report, save_n
 
 CACHE_KEYS = ("motion", "fps", "duration")
 MIN_SAMPLES = 2
+# Leading samples overwritten by pad_leading. Sample 0 has no predecessor, and in
+# the 3 fps MSR-VTT mirror the first two frames are often near-duplicates: the
+# first frame difference is ~0.15x a clip's typical difference (median over 300
+# videos; < 0.1x in 41% of them). Left as is, every clip shows a fake motion
+# onset at the third sample (0.67 s), which the cut-alignment reward rewards.
+LEAD_PAD = 2
+
+
+def pad_leading(curve: np.ndarray, n: int = LEAD_PAD) -> np.ndarray:
+    """Copy sample `n` into samples [0, n) so the clip start shows no fake onset.
+
+    Idempotent. Curves with `n` or fewer samples fall back to padding sample 0 only.
+    """
+    out = np.asarray(curve, dtype=np.float64).copy()
+    if out.size == 0:
+        return out
+    k = n if out.size > n else min(1, out.size - 1)
+    if k > 0:
+        out[:k] = out[k]
+    return out
 
 
 def motion_curve(path: str | Path, sample_fps: float = 8.0, size: int = 64) -> tuple[np.ndarray, float, float]:
-    """Return (motion per sampled frame, sample_fps, duration). motion[0] copies motion[1]."""
+    """Return (motion per sampled frame, sample_fps, duration), leading samples padded."""
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
         raise ValueError("OpenCV could not open the video")
@@ -51,11 +71,10 @@ def motion_curve(path: str | Path, sample_fps: float = 8.0, size: int = 64) -> t
         cap.release()
     if len(values) < MIN_SAMPLES:
         raise ValueError(f"decoded {len(values)} sampled frame(s); video is empty or truncated")
-    values[0] = values[1]  # frame 0 has no predecessor
     duration = n_frames / native_fps if n_frames > 0 else idx / native_fps
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError(f"decoded duration is {duration!r}")
-    return np.array(values), native_fps / step, duration
+    return pad_leading(np.array(values)), native_fps / step, duration
 
 
 def normalise(curves: dict[str, np.ndarray], pct: float = 99.0) -> tuple[dict[str, np.ndarray], float]:

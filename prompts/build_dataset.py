@@ -35,7 +35,7 @@ import numpy as np
 
 from features.audio_beats import segments
 from features.cache_io import CacheError, find_sources, load_npz
-from features.motion import buckets, percentile_rank, quantile_normalise
+from features.motion import buckets, pad_leading, percentile_rank, quantile_normalise
 from prompts.build_prompt import build_messages
 from rewards.schema import Candidate, DecisionRecord, RecordStore
 
@@ -318,7 +318,8 @@ def load_videos(
             raise DatasetError(f"{p}: invalid fps={fps!r}")
         if not np.isfinite(dur) or dur <= 0:
             raise DatasetError(f"{p}: invalid duration={dur!r}")
-        raw[p.stem] = np.r_[m["motion"][1], m["motion"][1:]]  # older caches have motion[0] = 0
+        # Older caches have motion[0] = 0 and no lead padding; padding is idempotent.
+        raw[p.stem] = pad_leading(m["motion"])
         meta[p.stem] = (fps, dur)
 
     caption_ids = set(cap["by_video"])
