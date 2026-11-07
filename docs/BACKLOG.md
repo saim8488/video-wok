@@ -1,6 +1,6 @@
 # Backlog and status
 
-Last updated: 2026-11-06.
+Last updated: 2026-11-07.
 
 This file separates code that exists and is tested from work that still needs real
 data, GPU access, API budget or human participants. A component having code does
@@ -61,40 +61,30 @@ not mean the corresponding experiment has been run.
   through `train.predict` with injected generation, evaluates them with latency,
   and verifies the CLI entry points import and show help with the optional
   training stack blocked. CPU-only and synthetic.
-- **Feature/unit/integration tests** — `tests/`: 261 tests pass on synthetic media
+- **Feature/unit/integration tests** — `tests/`: 262 tests pass on synthetic media
   and records.
 
-## Implemented but not run on the real datasets
+## Run on the real datasets (2026-11-07)
 
-- `data/download_data.sh` — URLs, file sizes and FMA SHA-1s were checked against
-  the upstream sources on 2026-11-06 (metadata only, no bulk download). The
-  script now verifies checksums, tests archives and fails loudly.
-- Real feature caches for MSR-VTT and FMA.
-- End-to-end `prompts.build_dataset` over real caches.
-- `eval/sanity_check.py` over real validation records.
-- `eval.report` over real validation records, including the deterministic
-  baselines and any recorded policy predictions. The report and `report.md` have
-  been exercised only on synthetic records.
-- `train.predict` against a real adapter and model weights; it has only been
-  tested with injected generation. No real prediction JSONL exists.
+See [RESULTS.md](RESULTS.md) for numbers and the motion-artifact fix.
+
+- Real feature caches for MSR-VTT and FMA (beats, motion, CLIP ViT-B-32) and
+  `prompts.build_dataset` over them (3,000 records), rebuilt once after the fix.
+- Best-of-8 SFT targets on all 2,400 training records, and SFT on them.
+- GRPO (500 steps) before and after the motion fix.
+- `train.predict` and `eval.report` on the 300 validation records for the base
+  model, SFT and both GRPO adapters, with all four deterministic baselines.
+
+## Still open
+
+- More than one seed per configuration, ablations, and the test split.
+- A clip-relative cut reward: the retrained GRPO policy gains by using a near-
+  constant 5 s start, not by better clip choice.
+- Best-of-N targets regenerated under the fixed reward.
 - The Phase 2 rating workflow over real validation records and with real
   participants; only synthetic records and synthetic ratings have been used.
-
-These need the datasets in `data/raw/` and enough disk for extracted archives.
-
-## Requires GPU access or model weights
-
-- CLIP video/caption embedding cache (`open_clip` ViT-B-32). This is the only
-  feature step that needs torch; it was not installed or run here.
-- GRPO training for Qwen3-1.7B with 4-bit LoRA and short sequences. The
-  entry point exists in `train/grpo.py`; no run has been performed.
-- Best-of-N-by-reward SFT targets and training. The code exists in
-  `train/baseline.py` and `train/sft.py`; neither has been run on real data.
-- Prediction export and candidate evaluation of a trained adapter.
-  `train.predict`, `eval.report` and `eval.latency` are ready, but no adapter has
-  been trained, so no genuine policy predictions or real latency values exist.
-- VRAM numbers (including any 8 GB target) must be measured on the actual
-  hardware; none have been measured yet.
+- Exposing the trained policy as an agent tool.
+- VRAM per process (the measured ~3.6-3.9 GB is a whole-GPU reading).
 
 ## Requires human participants
 
@@ -127,11 +117,8 @@ These need the datasets in `data/raw/` and enough disk for extracted archives.
   frozen after a first successful run. The entry points inspect library
   signatures and fail with an explicit error instead of silently dropping
   settings when an installed API differs.
-- No training job or real-data evaluation/baseline run exists. The evaluation
-  harness has only been exercised on synthetic records. There are no loss or
-  reward curves, win rates, latency measurements, VRAM measurements or cost
-  numbers, and the starting hyperparameters in `configs/train.yaml` are not
-  tuned results.
+- The starting hyperparameters in `configs/train.yaml` are not tuned results,
+  and each training configuration has been run with one seed only.
 - `data.eval_split` is recorded in the training config but is not wired into the
   trainers yet; evaluation remains a separate stage.
 - The Phase 2 rating server is a local, supervised tool with no authentication

@@ -1,10 +1,10 @@
 # Training: GRPO and best-of-N SFT
 
-Status: the training **scaffolding** and the policy-prediction **exporter** are
-implemented; their CPU paths are tested on synthetic records. **No training job
-has been run**, no GPU was used, and there are no training results, VRAM
-measurements or tuned hyperparameters. No prediction file has been exported from
-a real adapter. Reward weights remain provisional and RQ1 is not complete.
+Status: best-of-8 target selection, SFT, GRPO (twice) and prediction export have
+been run on the real data on an RTX 3060 Ti 8 GB; see
+[../docs/RESULTS.md](../docs/RESULTS.md). One seed per run; hyperparameters are
+still untuned starting points. Reward weights remain provisional and RQ1 is not
+complete.
 
 ## What exists
 
@@ -116,13 +116,11 @@ files record the resolved configuration used for the run.
 
 ## Not done / limitations
 
-- No training, evaluation, ablation or baseline run exists. No loss curves,
-  reward curves, win rates, VRAM numbers or cost numbers have been produced.
+- Only one seed per configuration has been run, and no ablation. VRAM figures
+  are whole-GPU `nvidia-smi` readings; no cost numbers exist.
 - The best-of-N sampler uses the base model and strips the model's final answer
   as-is; malformed samples are dropped and counted in `sft_manifest.json`.
-- The prediction exporter is tested with injected generation only. Loading a
-  real adapter, generating predictions and measuring real latency have not been
-  run. Its latency covers the generation call, not model loading.
+- The prediction exporter's latency covers the generation call, not model loading.
 - The analysis of whether the trained policy is better than baselines, and the
   human-rating validation, belong to the next stage. RQ1 remains incomplete
   until real ratings are collected and analysed.

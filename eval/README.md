@@ -1,9 +1,9 @@
 # Evaluation: metrics, baselines, statistics, latency and cost
 
-Status: the automatic-evaluation **harness** is implemented and unit-tested on
-synthetic records. **No evaluation has been run on real data**, no trained
-adapter exists, and no result, latency or cost number in this repository is a
-measurement. Reward weights remain provisional and RQ1 is not complete.
+Status: the harness is unit-tested on synthetic records and has been run on the
+300 real validation records for the baselines, the base model, best-of-8 SFT and
+two GRPO runs; see [../docs/RESULTS.md](../docs/RESULTS.md). Cost numbers are not
+configured. Reward weights remain provisional and RQ1 is not complete.
 
 The harness itself runs on a CPU-only checkout. Producing real numbers needs a
 finished `data/processed` build and, for candidate metrics, a trained policy (or
@@ -153,12 +153,10 @@ and are loaded through the same validator as training.
 
 ## Not done / limitations
 
-- No real-data evaluation, ablation, baseline run or comparison exists. No
-  reward means, parse rates, win rates, latency values or costs have been
-  produced.
-- There is no trained adapter here. `train.predict` can export candidate
-  predictions once one exists, but the exporter has only been tested with
-  injected generation, not a real model.
+- Results so far are on the validation split with one seed per policy; no
+  ablation or test-split evaluation has been run, and no cost is configured.
+- The report compares a candidate with the fixed baselines only; comparing two
+  trained policies needs `eval.metrics.paired_comparison` directly.
 - The report evaluates the hidden media reward, not human preference. RQ1 stays
   incomplete until real ratings are collected and analysed.
 - The oracle grid is finite (`oracle_step`); it is an approximate upper bound,

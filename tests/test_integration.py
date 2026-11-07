@@ -245,12 +245,13 @@ def test_reproducibility_runbook_is_linked_and_its_file_references_exist():
     doc_path = ROOT / "docs" / "REPRODUCIBILITY.md"
     doc = doc_path.read_text(encoding="utf-8")
     for statement in (
-        "No training has been run",
-        "No real evaluation exists",
+        "[RESULTS.md](RESULTS.md)",
+        "single-seed results under\nprovisional reward weights",
         "No ratings exist",
         "RQ1 is incomplete",
     ):
         assert statement in doc
+    assert "No training has been run" not in doc  # stale since the first real runs
 
     for relative in re.findall(r"\[[^\]]+\]\(([^)]+)\)", doc):
         if relative.startswith(("http://", "https://", "#", "mailto:")):

@@ -9,13 +9,13 @@ The policy sees only cheap text: captions, durations, coarse motion buckets, bea
 Rewards are computed from the real media, which the model never sees: CLIP similarity, motion energy, duration fit and cut alignment.
 The model has to learn to predict what the expensive signals would say.
 
-Status: the data pipeline, rewards, human-rating workflow, training scaffolding and
-automatic-evaluation harness are implemented and unit-tested on synthetic inputs. No real-data
-feature run, training job, human-rating study or evaluation has been completed yet. Training and
-evaluation entry points exist but have not been run on real data, so there are no training or
-evaluation results. RQ1 is not complete. See [docs/BACKLOG.md](docs/BACKLOG.md) for what still needs
-data, GPU access, API budget or participants.
+Status: the data pipeline, rewards, human-rating workflow, training and evaluation are implemented
+and tested. Features, the decision dataset, best-of-8 SFT, two GRPO runs and the validation
+evaluation have been run on the real data (one seed each). GRPO beats the base model on the reward,
+but by learning a fixed start offset, not better clip choice; see [docs/RESULTS.md](docs/RESULTS.md).
+No human-rating study has been run, so RQ1 is not complete and reward weights are provisional.
 
+- First results and the motion-artifact fix: [docs/RESULTS.md](docs/RESULTS.md)
 - Status and next steps: [docs/BACKLOG.md](docs/BACKLOG.md)
 - Reproducibility runbook: [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)
 - Related work and how this differs from RefineCut: [docs/related_work.md](docs/related_work.md)
@@ -97,9 +97,9 @@ Feature extractors verify every cache they reuse and report per-file failures. A
 
 The server is for local, supervised use only (no authentication or TLS). Reward weights remain provisional until real ratings have been collected and analysed; the analysis report always says RQ1 is incomplete. See [rater_app/README.md](rater_app/README.md) for the full workflow and limitations.
 
-## Training (scaffolding only)
+## Training
 
-`train/` contains strict config loading, dataset/prompt contract checks, reward wiring, best-of-N-by-reward SFT target selection, GRPO/SFT entry points, and a prediction exporter for the evaluation harness. The heavy stack is optional (`requirements-train.txt`); nothing has been trained yet.
+`train/` contains strict config loading, dataset/prompt contract checks, reward wiring, best-of-N-by-reward SFT target selection, GRPO/SFT entry points, and a prediction exporter for the evaluation harness. The heavy stack is optional (`requirements-train.txt`). First runs and their results are in [docs/RESULTS.md](docs/RESULTS.md).
 
 ```bash
 .venv/Scripts/python -m train.grpo --config configs/train.yaml --dry-run
@@ -109,7 +109,7 @@ The server is for local, supervised use only (no authentication or TLS). Reward 
 
 The dry runs validate the config, processed dataset and rewards without loading a model. Real runs require CUDA torch, TRL/peft/bitsandbytes, the Qwen3-1.7B weights and a completed `data/processed` build. After training, `train.predict` writes an evaluation-ready prediction JSONL: `.venv/Scripts/python -m train.predict --config configs/train.yaml --adapter runs/grpo --split val --out runs/eval/grpo_predictions.jsonl`. See [train/README.md](train/README.md) for the install/run order, configuration and limitations.
 
-## Evaluation (harness only)
+## Evaluation
 
 `eval/` evaluates supplied decisions against the hidden media rewards: automatic metrics, deterministic baselines, percentile bootstrap intervals, paired comparisons, latency summaries and explicit cost arithmetic. It runs on the CPU with synthetic records and can evaluate the baselines without a model.
 
@@ -120,7 +120,7 @@ The dry runs validate the config, processed dataset and rewards without loading 
   --predictions runs/eval/grpo_predictions.jsonl --out runs/eval
 ```
 
-Candidate predictions can come from `train.predict` after a trained adapter exists. No evaluation has been run on real data, so the repository contains no reward means, win rates, latency or cost numbers. `target_clip` and `reward_oracle` read hidden metadata/features and are upper-bound references, not deployable policies. Cost values in `configs/eval.yaml` are deliberately `null`; the report says `unavailable` instead of inventing a price. See [eval/README.md](eval/README.md) for the prediction format and limitations.
+Candidate predictions come from `train.predict`. Validation results for the base model, best-of-8 SFT and GRPO are in [docs/RESULTS.md](docs/RESULTS.md); cost numbers are not configured. `target_clip` and `reward_oracle` read hidden metadata/features and are upper-bound references, not deployable policies. Cost values in `configs/eval.yaml` are deliberately `null`; the report says `unavailable` instead of inventing a price. See [eval/README.md](eval/README.md) for the prediction format and limitations.
 
 ## Layout
 

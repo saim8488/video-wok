@@ -224,9 +224,11 @@ to SFT/GRPO; `train.baseline` accepts `--limit 32`. Artifacts land under `runs/`
 (gitignored): `sft_rows.jsonl`, `sft_manifest.json`, adapters/tokenizers and
 `train_plan.json`/`sft_plan.json`.
 
-**No training has been run.** There are no adapters, trained weights, loss
-curves, VRAM measurements or tuned hyperparameters. The hyperparameters in
-`configs/train.yaml` are starting points. `data.eval_split` is recorded but not
+First runs (one seed each) are described in [RESULTS.md](RESULTS.md). The
+hyperparameters in `configs/train.yaml` are untuned starting points. Since the
+motion fix, rebuild the dataset with
+`--audio features/cache/audio_valid` (the audio cache minus 4 tracks with fewer
+than 3 beats, which the builder rejects). `data.eval_split` is recorded but not
 wired into the trainers.
 
 ## 8. Evaluation
@@ -255,10 +257,10 @@ cost is reported as `unavailable` unless a real quote or measured rate is
 supplied. `target_clip` and `reward_oracle` read hidden metadata/features and are
 upper-bound references, not deployable policies.
 
-**No real evaluation exists.** `train.predict` now exports predictions for a
-trained adapter, but it has only been exercised with injected generation. A real
-export still needs a trained adapter, the optional stack and model weights. Do
-not describe the synthetic baseline report as a result.
+Validation-split evaluations of the base model, best-of-8 SFT and both GRPO runs
+are summarised in [RESULTS.md](RESULTS.md). They are single-seed results under
+provisional reward weights. Do not describe a synthetic baseline report as a
+result.
 
 ## 9. End-to-end order
 
@@ -305,13 +307,11 @@ without context.
   (`metrics.oracle_step`), not the continuous optimum.
 - Bootstrap intervals treat records as exchangeable and do not cluster by source
   video or track.
-- No cost, latency, VRAM or throughput number has been measured. `configs/eval.yaml`
-  deliberately leaves prices `null`.
+- Latency and run times have been measured (see [RESULTS.md](RESULTS.md)); VRAM is
+  a whole-GPU reading. `configs/eval.yaml` deliberately leaves prices `null`.
 - Human ratings do not exist; RQ1 is incomplete and reward weights remain
   provisional.
-- The prediction exporter (`train.predict`) is implemented but has only been
-  tested with injected generation. Loading a real adapter, exporting predictions
-  and measuring real latency have not been run.
+- One seed per training configuration; run-to-run variance is not measured.
 
 ## 12. Verification
 
