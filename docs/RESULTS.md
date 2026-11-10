@@ -39,6 +39,7 @@ fixed start offset now gets a mean cut reward of 0.36 instead of 0.67.
 | best-of-8 SFT | 0.741 (0.725-0.758) | 0.533 | 0.748 | 0.079 | 1.05 s |
 | GRPO, first run | 0.756 (0.739-0.773) | 0.540 | 0.736 | 0.246 | 1.07 s |
 | GRPO, retrained after fix | 0.769 (0.752-0.784) | 0.580 | 0.761 | 0.293 | 0.93 s |
+| reward-ranked DPO (2026-11-11) | 0.774 (0.760-0.789) | 0.637 | 0.819 | 0.097 | 1.01 s |
 | target_clip (hidden) | 0.809 (0.798-0.818) | 1.000 | 0.935 | 0.034 | - |
 | reward_oracle (hidden) | 0.953 (0.950-0.957) | 0.777 | 0.997 | 0.826 | - |
 
@@ -56,10 +57,46 @@ Applying a fixed 5 s start to the base model's clips scores 0.767, and a fixed
 selection. The best-of-8 SFT targets were selected with the pre-fix reward and
 were not regenerated.
 
+## Semantic-only GRPO ablation (2026-11-10, stopped early)
+
+`configs/train_semantic_only.yaml` keeps only `semantic` and `format`. Two runs were
+stopped after ~100 steps because they had almost no learning signal:
+
+- temperature 0.9, 4 generations: `frac_reward_zero_std` 0.8-1.0 at every log step.
+- temperature 1.2, 8 generations (same 8 completions per step): 0.7-1.0, entropy
+  falling from 0.063 to 0.015; format reward stayed at 0.99-1.0.
+
+In nearly every group all samples pick the same clip, so the group-relative
+advantage is zero. Sampling more widely does not fix it because the clip token is
+near-deterministic. The obstacle to learning clip choice with GRPO is exploration,
+not the reward mix. (Force-killing the first run left `cublasLt64_12.dll` failing
+to initialise in every new process until a reboot.)
+
+## Reward-ranked DPO (2026-11-11)
+
+`train/dpo.py` builds the contrast directly instead of sampling it. For each of the
+2,400 training records, every candidate clip is scored with the full weighted
+hidden reward at its best start offset (0.1 s grid). The best clip is `chosen`; a
+random clip at least 0.05 lower is `rejected` (2,400 pairs, mean reward gap 0.28).
+`meta["target_index"]` is never read, so the label stays held out; as a check,
+`chosen` matches it for 64% of pairs and `rejected` for 9%. DPO: beta 0.1, lr 2e-5,
+300 steps x 8 pairs (one epoch), LoRA as above, 27 min, ~3.9 GB in use. Preference
+accuracy rose from 0.54 to ~0.72 and margins from 0.03 to ~0.7.
+
+On validation (row in the table above), DPO is the first policy whose clip choice
+beats the base model: 0.637 vs 0.567 clip accuracy. Against the target it fixes 32
+base errors and breaks 11 (sign test p ~ 0.002). Paired reward difference DPO -
+base is +0.031 (+0.018 to +0.044). Taking DPO's clips with the base model's start
+offsets is worth +0.025 (+0.014 to +0.038) of that, against +0.002 for GRPO, so the
+gain comes from clip selection. It keeps the same clip as base 82% of the time, no
+longer favours clip 0 (picks 76/87/79/58 over indices 0-3), and does not exploit
+the cut reward (0.097). Starts are mostly 0.0 s (127) and 0.5 s (97). One seed; the
+reward oracle's clip accuracy (0.777) leaves headroom.
+
 ## Open next steps
 
 - Make the cut reward clip-relative so a constant offset earns nothing.
-- Semantic-only ablation to test whether clip choice is learnable from text.
-- More GRPO steps (runs covered 0.42 epochs), larger groups, several seeds.
-- Regenerate best-of-N targets under the fixed reward.
+- DPO: more seeds, a second epoch, harder negatives (base model's own wrong pick),
+  and GRPO initialised from the DPO adapter.
+- Stronger frozen text/video encoder (e.g. SigLIP) for the semantic reward caches.
 - Human ratings for RQ1; expose the policy as an agent tool; final test-split numbers.

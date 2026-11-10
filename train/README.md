@@ -17,6 +17,7 @@ complete.
 | `train/baseline.py` | Samples N completions per record, scores them with the hidden rewards, and writes the best completion as an SFT target. |
 | `train/grpo.py` | GRPO entry point with lazy torch/TRL imports. |
 | `train/sft.py` | SFT entry point for the best-of-N targets. |
+| `train/dpo.py` | Builds reward-ranked preference pairs over enumerated clips (best vs a lower-reward clip, hidden rewards only) and trains a LoRA adapter with DPO. `--dry-run` writes the pairs without loading a model. |
 | `train/predict.py` | Loads the base model plus an adapter, generates one prediction per record with measured latency, and writes `eval.report`-compatible JSONL and a sidecar manifest. |
 | `train/model.py` | 4-bit + LoRA loading, greedy/sampled generation and adapter attachment. |
 
