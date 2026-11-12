@@ -105,6 +105,22 @@ def test_cut_on_onset_scores_best():
     assert off < 0.01
 
 
+def test_cut_is_relative_to_other_starts_in_the_clip():
+    r = make_record()
+    # candidate 0 has one onset at 1.0 s; the raw score is high anywhere near it
+    near = Decision(0, 1.4)
+    raw = cut_alignment_reward(near, r, relative=False)
+    rel = cut_alignment_reward(near, r)
+    assert 0.0 < rel < raw < 1.0
+    # the average start in a clip earns nothing, so blind offsets average out lower
+    starts = [float(s) for s in np.arange(0.0, 4.0 + 1e-9, 0.1)]
+    mean_rel = np.mean([cut_alignment_reward(Decision(0, s), r) for s in starts])
+    mean_raw = np.mean([cut_alignment_reward(Decision(0, s), r, relative=False) for s in starts])
+    assert mean_rel < mean_raw
+    # no room to move the start: nothing to earn
+    assert cut_alignment_reward(Decision(0, 0.0), make_record(target=6.0)) == 0.0
+
+
 def test_static_clip_has_no_cut_reward():
     assert cut_alignment_reward(Decision(1, 0.0), make_record()) == 0.0
 
