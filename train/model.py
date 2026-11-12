@@ -76,20 +76,35 @@ def load_base_model(cfg: ModelConfig, *, gradient_checkpointing: bool):
     return model
 
 
-def load_model_for_training(cfg: ModelConfig, lora: LoraSpec, *, gradient_checkpointing: bool):
-    """Load the base model, prepare it for k-bit training and attach LoRA."""
+def load_model_for_training(cfg: ModelConfig, lora: LoraSpec, *, gradient_checkpointing: bool,
+                            init_adapter: str | Path | None = None):
+    """Load the base model, prepare it for k-bit training and attach LoRA.
+
+    With ``init_adapter`` the saved adapter is loaded as trainable and training
+    continues from it; its own LoRA shape is used and ``lora`` is ignored.
+    """
+    if init_adapter is not None and not Path(init_adapter).is_dir():
+        raise ModelSetupError(f"init adapter directory not found: {init_adapter}")
     model = load_base_model(cfg, gradient_checkpointing=gradient_checkpointing)
     tokenizer = load_tokenizer(cfg)
     peft = _require("peft", "LoRA")
-    lora_config = peft.LoraConfig(
-        r=lora.r,
-        lora_alpha=lora.alpha,
-        lora_dropout=lora.dropout,
-        target_modules=list(lora.target_modules),
-        bias="none",
-        task_type="CAUSAL_LM",
-    )
-    model = peft.get_peft_model(model, lora_config)
+    if init_adapter is not None:
+        try:
+            model = peft.PeftModel.from_pretrained(model, str(init_adapter), is_trainable=True)
+        except Exception as e:  # peft raises several unrelated exception types here
+            raise ModelSetupError(
+                f"cannot load LoRA adapter from {init_adapter}: {type(e).__name__}: {e}"
+            ) from e
+    else:
+        lora_config = peft.LoraConfig(
+            r=lora.r,
+            lora_alpha=lora.alpha,
+            lora_dropout=lora.dropout,
+            target_modules=list(lora.target_modules),
+            bias="none",
+            task_type="CAUSAL_LM",
+        )
+        model = peft.get_peft_model(model, lora_config)
     if gradient_checkpointing:
         model.gradient_checkpointing_enable()
     if hasattr(model, "config"):

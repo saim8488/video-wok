@@ -19,7 +19,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from train.config import ConfigError, TrainConfig, load_config
+from train.config import AGGREGATIONS, ConfigError, TrainConfig, load_config
 from train.data import SplitData, TrainDataError, load_split, to_hf_dataset
 from train.files import atomic_text
 from train.model import ModelSetupError
@@ -64,6 +64,10 @@ def plan(cfg: TrainConfig, split: SplitData, *, max_steps: int | None = None) ->
         "records": len(split),
         "rewards": describe(cfg.rewards),
         "num_generations": cfg.grpo.num_generations,
+        "temperature": cfg.grpo.temperature,
+        "seed": cfg.grpo.seed,
+        "multi_objective_aggregation": cfg.grpo.multi_objective_aggregation,
+        "init_adapter": cfg.grpo.init_adapter,
         "max_steps": cfg.grpo.max_steps if max_steps is None else max_steps,
         "output_dir": cfg.grpo.output_dir,
         "note": "dry-run validates inputs only; no model is loaded and nothing is trained",
@@ -84,6 +88,7 @@ def build_trainer(cfg: TrainConfig, split: SplitData, *, max_steps: int | None =
         cfg.model,
         cfg.lora,
         gradient_checkpointing=cfg.grpo.gradient_checkpointing,
+        init_adapter=cfg.grpo.init_adapter,
     )
     reward_funcs, reward_weights = build_reward_funcs(split.store, cfg.rewards)
 
@@ -131,6 +136,13 @@ def build_trainer(cfg: TrainConfig, split: SplitData, *, max_steps: int | None =
             "pin a TRL version that supports per-component reward weights"
         )
     config_kwargs["reward_weights"] = list(reward_weights)
+    if cfg.grpo.multi_objective_aggregation != "sum_then_normalize":
+        if not _supports(config_params, "multi_objective_aggregation"):
+            raise GRPOSetupError(
+                "trl.GRPOConfig has no multi_objective_aggregation argument; "
+                "pin a TRL version that supports MO-GRPO (normalize_then_sum)"
+            )
+        config_kwargs["multi_objective_aggregation"] = cfg.grpo.multi_objective_aggregation
     args = trl.GRPOConfig(**config_kwargs)
 
     trainer_params = _params(trl.GRPOTrainer.__init__)
@@ -159,6 +171,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--config", default="configs/train.yaml")
     ap.add_argument("--dry-run", action="store_true", help="validate inputs and print the plan")
     ap.add_argument("--max-steps", type=int, default=None, help="override grpo.max_steps")
+    ap.add_argument("--output-dir", default=None, help="override grpo.output_dir")
+    ap.add_argument("--seed", type=int, default=None, help="override grpo.seed")
+    ap.add_argument("--aggregation", default=None, choices=sorted(AGGREGATIONS),
+                    help="override grpo.multi_objective_aggregation (normalize_then_sum = MO-GRPO)")
+    ap.add_argument("--init-adapter", default=None,
+                    help="continue from this LoRA adapter directory (e.g. a DPO run)")
     args = ap.parse_args(argv)
 
     try:
@@ -167,6 +185,17 @@ def main(argv: list[str] | None = None) -> None:
             if args.max_steps < 1:
                 raise GRPOSetupError(f"--max-steps must be positive, got {args.max_steps!r}")
             cfg = replace(cfg, grpo=replace(cfg.grpo, max_steps=args.max_steps))
+        overrides = {
+            "output_dir": args.output_dir,
+            "seed": args.seed,
+            "multi_objective_aggregation": args.aggregation,
+            "init_adapter": args.init_adapter,
+        }
+        overrides = {k: v for k, v in overrides.items() if v is not None}
+        if overrides:
+            cfg = replace(cfg, grpo=replace(cfg.grpo, **overrides))
+        if cfg.grpo.init_adapter is not None and not Path(cfg.grpo.init_adapter).is_dir():
+            raise GRPOSetupError(f"init adapter directory not found: {cfg.grpo.init_adapter}")
         split = load_split(
             cfg.data.processed_dir, cfg.data.train_split, max_records=cfg.data.max_records
         )

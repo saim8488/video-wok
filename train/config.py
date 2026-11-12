@@ -21,6 +21,7 @@ VALID_REWARD_NAMES = frozenset({"format", *COMPONENTS})
 SPLIT_NAMES = frozenset({"train", "val", "test"})
 DTYPES = frozenset({"float16", "bfloat16", "float32"})
 TOP_KEYS = frozenset({"model", "lora", "data", "rewards", "grpo", "sft"})
+AGGREGATIONS = frozenset({"sum_then_normalize", "normalize_then_sum"})
 
 
 class ConfigError(ValueError):
@@ -77,6 +78,11 @@ class GRPOSpec:
     gradient_checkpointing: bool
     bf16: bool
     report_to: tuple[str, ...]
+    # "normalize_then_sum" is MO-GRPO: each reward component is standardised
+    # within its group before the weighted sum, so no component wins by variance.
+    multi_objective_aggregation: str = "sum_then_normalize"
+    # Optional LoRA adapter directory to continue from (e.g. a DPO run).
+    init_adapter: str | None = None
 
 
 @dataclass(frozen=True)
@@ -112,9 +118,10 @@ def _mapping(value: object, where: str) -> dict:
     return value
 
 
-def _check_keys(mapping: dict, allowed: frozenset[str], where: str) -> None:
+def _check_keys(mapping: dict, allowed: frozenset[str], where: str,
+                optional: frozenset[str] = frozenset()) -> None:
     missing = sorted(allowed - set(mapping))
-    extra = sorted(set(mapping) - allowed)
+    extra = sorted(set(mapping) - allowed - optional)
     if missing or extra:
         parts = []
         if missing:
@@ -291,7 +298,17 @@ def _grpo(doc: dict) -> GRPOSpec:
             "save_steps", "gradient_checkpointing", "bf16", "report_to",
         }),
         "grpo",
+        optional=frozenset({"multi_objective_aggregation", "init_adapter"}),
     )
+    aggregation = m.get("multi_objective_aggregation", "sum_then_normalize")
+    if aggregation not in AGGREGATIONS:
+        raise ConfigError(
+            f"grpo.multi_objective_aggregation must be one of {sorted(AGGREGATIONS)}, "
+            f"got {aggregation!r}"
+        )
+    init_adapter = m.get("init_adapter")
+    if init_adapter is not None and (not isinstance(init_adapter, str) or not init_adapter.strip()):
+        raise ConfigError(f"grpo.init_adapter must be null or a path, got {init_adapter!r}")
     num_generations = _int(m, "num_generations", "grpo", minimum=2)
     learning_rate = _float(m, "learning_rate", "grpo", minimum=0.0)
     if learning_rate <= 0:
@@ -315,6 +332,8 @@ def _grpo(doc: dict) -> GRPOSpec:
         gradient_checkpointing=_bool(m, "gradient_checkpointing", "grpo"),
         bf16=_bool(m, "bf16", "grpo"),
         report_to=_str_tuple(m, "report_to", "grpo", allow_empty=True),
+        multi_objective_aggregation=aggregation,
+        init_adapter=None if init_adapter is None else init_adapter.strip(),
     )
 
 

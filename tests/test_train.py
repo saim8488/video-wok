@@ -66,6 +66,21 @@ def _config_with_paths(tmp_path: Path, processed: Path, out: Path) -> Path:
 
 # --- configuration -----------------------------------------------------------
 
+def test_grpo_optional_keys(tmp_path):
+    doc = _config_doc()
+    cfg = load_config(_write_config(tmp_path, doc))
+    assert cfg.grpo.multi_objective_aggregation == "sum_then_normalize"
+    assert cfg.grpo.init_adapter is None
+    doc["grpo"]["multi_objective_aggregation"] = "normalize_then_sum"
+    doc["grpo"]["init_adapter"] = "runs/some_adapter"
+    cfg = load_config(_write_config(tmp_path, doc))
+    assert cfg.grpo.multi_objective_aggregation == "normalize_then_sum"
+    assert cfg.grpo.init_adapter == "runs/some_adapter"
+    doc["grpo"]["multi_objective_aggregation"] = "bogus"
+    with pytest.raises(ConfigError, match="multi_objective_aggregation"):
+        load_config(_write_config(tmp_path, doc))
+
+
 def test_default_config_and_reward_weights():
     cfg = load_config("configs/train.yaml")
     # hub id or a local copy of the same weights
