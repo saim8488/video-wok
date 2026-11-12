@@ -225,6 +225,7 @@ __marimo__/
 # project data and caches
 data/raw/
 data/processed/
+data/processed_siglip/
 data/ratings/
 features/cache/
 runs/
