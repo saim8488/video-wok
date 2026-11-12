@@ -3,7 +3,8 @@
 These are the first runs on the real MSR-VTT + FMA data: one run per configuration,
 one seed, scored on the 300 validation records. Reward weights are still
 provisional and RQ1 (agreement with human ratings) is not answered. The test split
-has not been used. Run outputs live under `runs/` (gitignored).
+was used once, on 2026-11-12, for the final policies (see the last section). Run
+outputs live under `runs/` (gitignored).
 
 ## Setup
 
@@ -93,10 +94,153 @@ longer favours clip 0 (picks 76/87/79/58 over indices 0-3), and does not exploit
 the cut reward (0.097). Starts are mostly 0.0 s (127) and 0.5 s (97). One seed; the
 reward oracle's clip accuracy (0.777) leaves headroom.
 
+## Clip-relative cut reward and final runs (2026-11-12)
+
+The cut reward now scores a start against the other valid starts in the same clip,
+so a fixed offset earns about what a random start does (0.13-0.20 vs 0.146) instead
+of 0.24-0.35. All earlier predictions were rescored under it; the numbers in the
+tables above use the old cut reward and are not comparable with this section.
+
+Six policies were trained one at a time (`scripts/run_final.sh`, 4 h 18 min in
+total): DPO with seeds 0/1/2 (settings as on 2026-11-11, pairs rebuilt with the
+new reward), GRPO from the base model with TRL's default `sum_then_normalize`
+(`grpo_sum`) and with MO-GRPO `normalize_then_sum` (`grpo_mo`), and MO-GRPO
+continuing from the `dpo_s0` adapter (`grpo_mo_dpo`). GRPO runs are 500 steps,
+seed 0; only DPO has more than one seed.
+
+### Validation (300 records, clip-relative cut reward)
+
+| Policy | Mean reward (95% CI) | Clip acc. | Semantic | Cut | p50 latency |
+|---|---|---|---|---|---|
+| first | 0.618 (0.601-0.638) | 0.213 | - | - | - |
+| random | 0.657 (0.638-0.677) | 0.300 | - | - | - |
+| base Qwen3-1.7B | 0.738 (0.721-0.754) | 0.567 | 0.758 | 0.011 | 0.67 s |
+| best-of-8 SFT (2026-11-07) | 0.735 (0.719-0.752) | 0.533 | 0.748 | 0.018 | 1.05 s |
+| GRPO retrained (2026-11-07) | 0.753 (0.736-0.769) | 0.580 | 0.761 | 0.135 | 0.93 s |
+| DPO seed 0 | 0.761 (0.746-0.776) | 0.633 | 0.806 | 0.031 | 1.03 s |
+| DPO seed 1 | 0.761 (0.746-0.775) | 0.623 | 0.809 | 0.019 | 1.05 s |
+| DPO seed 2 | 0.754 (0.738-0.770) | 0.607 | 0.788 | 0.025 | 1.08 s |
+| GRPO, sum_then_normalize | 0.752 (0.735-0.769) | 0.567 | 0.751 | 0.141 | 1.03 s |
+| MO-GRPO, normalize_then_sum | 0.733 (0.717-0.750) | 0.527 | 0.722 | 0.071 | 1.01 s |
+| MO-GRPO from DPO seed 0 | 0.749 (0.733-0.764) | 0.610 | 0.788 | 0.001 | 0.92 s |
+| target_clip (hidden) | 0.805 (0.795-0.814) | 1.000 | - | - | - |
+| reward_oracle (hidden) | 0.952 (0.949-0.956) | 0.780 | - | - | - |
+
+Across the three DPO seeds the mean reward is 0.759 (0.754-0.761) and clip accuracy
+0.621 (0.607-0.633), so the DPO gain over base is not one lucky seed.
+
+Paired differences on the same records (`python -m eval.compare`, 2,000 bootstrap
+resamples; W/L/T are per-record reward wins/losses/ties; clip fixes/breaks count
+records where the first policy gets the hidden target clip right and the second
+wrong, and the reverse):
+
+| Pair | Mean diff (95% CI) | W/L/T | Clip fixes/breaks |
+|---|---|---|---|
+| DPO s0 - base | +0.024 (+0.012 to +0.035) | 80/33/187 | 28/8 |
+| DPO s1 - base | +0.023 (+0.011 to +0.036) | 93/46/161 | 28/11 |
+| DPO s2 - base | +0.016 (+0.005 to +0.027) | 77/46/177 | 21/9 |
+| GRPO sum - base | +0.014 (+0.005 to +0.025) | 185/112/3 | 7/7 |
+| MO-GRPO - base | -0.004 (-0.017 to +0.007) | 149/119/32 | 8/20 |
+| MO-GRPO from DPO - base | +0.011 (+0.000 to +0.022) | 60/60/180 | 22/9 |
+| DPO s0 - GRPO sum | +0.009 (-0.003 to +0.021) | 133/163/4 | 26/6 |
+| DPO s0 - MO-GRPO | +0.028 (+0.013 to +0.042) | 138/120/42 | 46/14 |
+| MO-GRPO from DPO - DPO s0 | -0.012 (-0.019 to -0.005) | 48/108/144 | 5/12 |
+| MO-GRPO - GRPO sum | -0.019 (-0.032 to -0.006) | 98/144/58 | 11/23 |
+
+Reading:
+
+- All three DPO seeds beat base; the gain is clip choice (21-28 target clips fixed
+  vs 8-11 broken), not timing. The cut reward stays near base (0.02-0.03).
+- GRPO (`sum_then_normalize`) also beats base, but almost entirely through the cut
+  component (0.141 vs 0.011): it keeps base's clip on 276/300 records and fixes as
+  many target clips as it breaks (7/7). With the constant-offset loophole closed,
+  it now has to learn per-clip timing, and does to a degree.
+- DPO s0 vs GRPO sum is not separable on mean reward (CI crosses 0). They win in
+  different ways: DPO on semantic (clip choice), GRPO on cut (timing).
+- MO-GRPO from the base model is worse than the default aggregation and does not
+  beat base. Normalising each reward before summing gives the near-constant
+  format/duration rewards as much weight as semantic and cut, and it lost clip
+  accuracy (20 target clips broken, 8 fixed).
+- Continuing MO-GRPO from the DPO adapter loses part of what DPO gained (-0.012)
+  and its cut reward falls to 0.001. So stacking GRPO on DPO did not help here.
+
+### SigLIP robustness check
+
+`scripts/run_siglip_check.sh` re-embedded every clip and caption with
+`google/siglip-base-patch16-224` and rescored the same saved predictions with the
+semantic reward computed from SigLIP instead of CLIP; nothing was retrained.
+Results in `runs/eval_v3_siglip/`.
+
+| Policy | CLIP mean reward | SigLIP mean reward | SigLIP semantic |
+|---|---|---|---|
+| base | 0.738 | 0.732 | 0.743 |
+| DPO s0 / s1 / s2 | 0.761 / 0.761 / 0.754 | 0.755 / 0.757 / 0.749 | 0.792 / 0.799 / 0.777 |
+| GRPO sum | 0.752 | 0.748 | 0.740 |
+| MO-GRPO | 0.733 | 0.733 | 0.721 |
+| MO-GRPO from DPO | 0.749 | 0.743 | 0.774 |
+
+The ranking is unchanged and every paired difference keeps its sign and its
+significance call: DPO s0/s1/s2 - base +0.023/+0.025/+0.017 (all CIs above 0),
+GRPO sum - base +0.016 (+0.006 to +0.026), MO-GRPO - base +0.001 (-0.010 to
++0.012), DPO s0 - GRPO sum +0.007 (-0.005 to +0.020), MO-GRPO from DPO - DPO s0
+-0.012 (-0.020 to -0.005). So the DPO gain in semantic score is not specific to the
+CLIP encoder the training reward used. Both encoders are frozen proxies; this is
+not a substitute for human ratings.
+
+### Test split (300 records, run once)
+
+The policies were fixed on validation before the test split was touched;
+`scripts/run_test.sh` exported and scored them once (34 min). `grpo_mo_dpo` was
+left out because validation already showed it below DPO s0. Results in
+`runs/eval_test/`. All six parse 100% of records.
+
+| Policy | Mean reward (95% CI) | Clip acc. | Semantic | Cut | p50 latency |
+|---|---|---|---|---|---|
+| first | 0.632 (0.614-0.652) | 0.267 | - | - | - |
+| random | 0.659 (0.640-0.678) | 0.227 | - | - | - |
+| base Qwen3-1.7B | 0.730 (0.713-0.746) | 0.537 | 0.747 | 0.011 | 0.65 s |
+| DPO seed 0 | 0.749 (0.734-0.764) | 0.613 | 0.799 | 0.020 | 1.05 s |
+| DPO seed 1 | 0.754 (0.739-0.769) | 0.607 | 0.804 | 0.021 | 1.09 s |
+| DPO seed 2 | 0.752 (0.737-0.767) | 0.610 | 0.799 | 0.020 | 1.08 s |
+| GRPO, sum_then_normalize | 0.755 (0.738-0.771) | 0.570 | 0.763 | 0.135 | 1.06 s |
+| MO-GRPO, normalize_then_sum | 0.735 (0.718-0.751) | 0.533 | 0.732 | 0.058 | 1.08 s |
+| target_clip (hidden) | 0.799 (0.787-0.810) | 1.000 | - | - | - |
+| reward_oracle (hidden) | 0.946 (0.941-0.950) | 0.780 | - | - | - |
+
+| Pair | Mean diff (95% CI) | W/L/T | Clip fixes/breaks |
+|---|---|---|---|
+| DPO s0 - base | +0.019 (+0.007 to +0.032) | 67/52/181 | 30/7 |
+| DPO s1 - base | +0.024 (+0.013 to +0.037) | 87/59/154 | 31/10 |
+| DPO s2 - base | +0.023 (+0.012 to +0.034) | 74/62/164 | 27/5 |
+| GRPO sum - base | +0.025 (+0.016 to +0.035) | 181/113/6 | 12/2 |
+| MO-GRPO - base | +0.005 (-0.007 to +0.016) | 155/105/40 | 12/13 |
+| DPO s0 - GRPO sum | -0.006 (-0.019 to +0.008) | 118/172/10 | 23/10 |
+| DPO s0 - MO-GRPO | +0.014 (-0.001 to +0.030) | 101/140/59 | 40/16 |
+| MO-GRPO - GRPO sum | -0.020 (-0.033 to -0.008) | 110/134/56 | 9/20 |
+
+What holds on test:
+
+- All three DPO seeds beat base (+0.019 to +0.024, all CIs above 0) and raise clip
+  accuracy from 0.537 to 0.607-0.613, fixing 27-31 target clips for 5-10 broken.
+  This replicates the validation result across seeds and on held-out records.
+- GRPO (`sum_then_normalize`) also beats base, by +0.025, through timing (cut
+  0.135 vs 0.011) with a small clip-accuracy gain (0.570). On test it is level
+  with DPO on mean reward; DPO s0 - GRPO sum is -0.006 and the CI crosses 0.
+  Validation had DPO slightly ahead (+0.009, also crossing 0), so the two methods
+  are not separable on the total reward. They improve different components:
+  DPO the clip choice, GRPO the start offset. Only GRPO has a single seed.
+- MO-GRPO does not beat base on test either and is below the default aggregation
+  (-0.020).
+- Latency: the fine-tuned policies have a p50 of ~1.05-1.09 s against 0.65 s for
+  base on the same GPU.
+
+The test split has now been used and should not be used again for model choice.
+
 ## Open next steps
 
-- Make the cut reward clip-relative so a constant offset earns nothing.
-- DPO: more seeds, a second epoch, harder negatives (base model's own wrong pick),
-  and GRPO initialised from the DPO adapter.
-- Stronger frozen text/video encoder (e.g. SigLIP) for the semantic reward caches.
-- Human ratings for RQ1; expose the policy as an agent tool; final test-split numbers.
+- Human ratings for RQ1; the reward weights are still provisional.
+- GRPO for clip choice still needs an exploration fix (see the semantic-only
+  ablation); DPO is the method that moves clip choice.
+- MO-GRPO with per-reward weights that down-weight the near-constant format and
+  duration rewards.
+- Expose the DPO policy as an agent tool.
