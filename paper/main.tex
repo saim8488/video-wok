@@ -1,0 +1,332 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\begin{document}
+
+\title{Learning a Short-Form Video Editing Decision\\from Hidden Media Rewards with a 1.7B LLM}
+
+\author{\IEEEauthorblockN{Saim Ali Abbasi}
+\IEEEauthorblockA{\textit{Department of Artificial Intelligence \& Data Science}\\
+\textit{FAST-NUCES}, Islamabad, Pakistan\\
+23i-2065}
+\and
+\IEEEauthorblockN{Mohammad Abdullah}
+\IEEEauthorblockA{\textit{Department of Artificial Intelligence \& Data Science}\\
+\textit{FAST-NUCES}, Islamabad, Pakistan\\
+23i-0121}}
+
+\maketitle
+
+\begin{abstract}
+Language-model agents now plan video edits, but whether an edit is good is hard to verify.
+We study one small, checkable editing decision: for a beat segment of a music track, choose one of four candidate clips and a start offset.
+The policy, Qwen3-1.7B with a 4-bit LoRA adapter, sees only cheap text (captions, durations, coarse motion levels, beat strength).
+Its reward is computed from the media, which it never sees: CLIP text--video similarity, motion energy, duration fit and alignment of the cut with visual onsets.
+On 3,000 decisions built from MSR-VTT and FMA, online GRPO first exploited two loopholes in the reward, a feature-extraction artifact and a constant start offset.
+After both were closed, GRPO still improved the reward mainly through timing (+0.025 on test, 95\% CI +0.016 to +0.035) and rarely changed the chosen clip, because sampled groups almost always agree on the clip and so carry no advantage signal.
+Offline DPO on preference pairs ranked by the same reward changes clip choice instead: over three seeds it raises target-clip accuracy on test from 0.537 to 0.607--0.613 (+0.019 to +0.024 reward).
+Per-objective normalisation (MO-GRPO) did not beat the base model.
+The ranking holds when the semantic reward is recomputed with SigLIP. Validating the rewards against human ratings is left open.
+\end{abstract}
+
+\begin{IEEEkeywords}
+video editing, reinforcement learning with verifiable rewards, GRPO, DPO, reward hacking, small language models
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+LLM agents for video editing turn a request into a sequence of retrieval, trimming and arrangement steps~\cite{lave,editduet,videoagent}.
+Their quality is usually judged by humans, by structural checks on the plan~\cite{refinecut}, or by a match to a reference edit and an LLM judge~\cite{zhao}.
+Reinforcement learning with verifiable rewards (RLVR) has worked well where a rule-based checker can score an answer~\cite{deepseekmath,r1}, but edit quality has no such checker.
+
+We ask whether a small, text-only model can learn an editing decision from rewards that are computed from the media and that the model cannot observe.
+We keep the decision narrow so the reward is checkable: given a storyboard line and one beat segment of a music track, pick one of $K{=}4$ candidate clips and a start offset, and answer \cmd{\{"clip": 2, "start": 1.5\}}.
+The prompt contains only text. The reward reads CLIP embeddings, motion curves and beat features of the real clips and track.
+
+Our contributions are:
+\begin{itemize}
+\item a single-decision task with 3,000 records from MSR-VTT and FMA, in which hidden reward features are kept out of the prompt by construction and by test;
+\item five verifiable rewards, two reward loopholes that GRPO found, and the fixes, including a cut reward that is relative to the other start offsets in the same clip;
+\item a controlled comparison of best-of-8 SFT, GRPO with two reward-aggregation rules, and reward-ranked DPO on one 8\,GB consumer GPU, with paired bootstrap tests and a test split used once.
+\end{itemize}
+The main finding is that GRPO and DPO reach similar total reward on test but improve different parts of the decision: GRPO the timing, DPO the clip.
+
+\section{Related Work}
+
+\textit{LLM agents for editing.}
+LAVE~\cite{lave} reports trimming failures caused by motion and brightness that captions do not describe. EditDuet~\cite{editduet} pairs an editor agent with a critic, and the editor relies on CLIP retrieval. VideoAgent~\cite{videoagent}, GLANCE~\cite{glance} and CutClaw~\cite{cutclaw} build multi-step and music-synchronised editing agents.
+
+\textit{Trained editing planners.}
+RefineCut~\cite{refinecut} trains an 8B open-weight planner with verifier-replayed SFT and DPO against a structural verifier of durations, transitions and beat synchronisation recorded in metadata; it does not analyse pixels or audio. Zhao et al.~\cite{zhao} train a multi-turn agent with online GRPO on movie-trailer editing, rewarded by a match to the released trailer and by LLM-judge scores. Our policy is much smaller, makes one decision, never sees the media, and is rewarded only by signals computed from the media, with no reference edit and no judge.
+
+\textit{RLVR and reward hacking.}
+GRPO~\cite{deepseekmath} estimates advantages from a group of sampled answers; DeepSeek-R1~\cite{r1} uses rule-based rewards partly to avoid reward hacking. Open-ended RLVR has been extended with reference-based reward chains~\cite{rlvrr} and generative reward models~\cite{writingzero}. MO-GRPO~\cite{mogrpo} normalises each reward separately before summing so that high-variance objectives do not dominate. Reward hacking in agentic LLM systems is surveyed in~\cite{hackingsurvey}.
+
+\section{Task, Data and Rewards}
+
+\subsection{Decision records}
+Each record pairs four MSR-VTT videos~\cite{msrvtt} with a two-beat segment of an FMA-small track~\cite{fma}.
+The storyboard line is one caption of a target video. The four candidates are the target, two hard distractors drawn from the 20 videos nearest by mean caption embedding, and one random video, in shuffled order.
+The target is shown with a \emph{different} caption of its video, so the task is not string matching.
+Beats and beat strengths come from librosa~\cite{librosa}. Motion is the mean absolute difference of consecutive $64{\times}64$ greyscale frames, quantile-normalised to $[0,1]$; the prompt shows only its tertile (low, medium, high).
+All normalisation statistics are fit on the training split.
+Records are split 80/10/10 by a hash of the video id and track id, giving 2,400/300/300 records. The 1,000 MSR-VTT 1k-A test videos have one caption each and are excluded.
+A unit test checks that no embedding, motion curve, clip id or reward value appears in any prompt. Fig.~\ref{fig:task} shows a prompt.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=3mm,
+  box/.style={draw, rounded corners=1pt, align=left, inner sep=3pt}]
+\node[box, text width=0.92\columnwidth] (p) {%
+\textbf{Prompt (visible text)}\\
+Storyboard line: a trailer for a movie\\
+Beat strength: 0.85 (0 = soft, 1 = hard hit)\\
+Segment duration: 0.81 s\\
+{[0]} several animated people run out of a building $|$ 11.7 s $|$ motion low\\
+{[1]} actor describes a character in ancient rome \dots\ $|$ 13.7 s $|$ high\\
+{[2]} scenes from homeland starring nicholas brody $|$ 11.7 s $|$ medium\\
+{[3]} a soldier is talking to another soldier \dots\ $|$ 10.7 s $|$ low};
+\node[box, below=of p.south west, anchor=north west, text width=0.40\columnwidth] (a) {%
+\textbf{Policy output}\\ \texttt{\{"clip": 0, "start": 0.0\}}};
+\node[box, right=3mm of a, text width=0.44\columnwidth] (r) {%
+\textbf{Hidden reward (media)}\\ CLIP similarity, motion energy,\\ duration fit, onset alignment};
+\draw[-{Latex[length=1.5mm]}] (a) -- (r);
+\end{tikzpicture}
+\caption{One validation record. The policy reads only the text; the reward is computed from CLIP embeddings, motion curves and beats of the real media.}
+\label{fig:task}
+\end{figure}
+
+\subsection{Rewards}
+Let the decision pick clip $c$ with duration $D_c$ and start $t_0$, for a segment of duration $d$ and beat strength $b\in[0,1]$. All components lie in $[0,1]$.
+
+\textit{Semantic.} With $s_i$ the CLIP ViT-B/32~\cite{clip} cosine between candidate $i$ and the storyboard line, $r_\text{sem}=(s_c-\min_i s_i)/(\max_i s_i-\min_i s_i)$.
+
+\textit{Energy.} $r_\text{en}=1-|\bar m_c(t_0,t_0{+}d)-b|$, where $\bar m_c$ is the mean normalised motion in the chosen window.
+
+\textit{Duration.} $r_\text{dur}=\min\bigl(1,\max(0,(D_c-t_0)/d)\bigr)^2$.
+
+\textit{Cut alignment.} With onsets $o_j=\max(0,m_{j+1}-m_j)$ at times $\tau_j$,
+\begin{equation}
+p(t_0)=\max_j o_j\, e^{-(\tau_j-t_0)^2/2\sigma^2}\,/\max_j o_j ,\quad \sigma=0.5\,\text{s}.
+\end{equation}
+The clip-relative reward rescales $p$ against all valid starts $\mathcal{T}_c=\{0,0.1,\dots,D_c-d\}$ of the same clip:
+\begin{equation}
+r_\text{cut}=\operatorname{clip}_{[0,1]}\!\left(\frac{p(t_0)-\operatorname{mean}_{\mathcal{T}_c}p}{\max_{\mathcal{T}_c}p-\operatorname{mean}_{\mathcal{T}_c}p}\right).
+\end{equation}
+
+\textit{Format.} $r_\text{fmt}=1$ for a bare valid JSON object and $0.5$ for a valid object inside extra text.
+
+The total is $R=0.4\,r_\text{sem}+0.2\,r_\text{en}+0.2\,r_\text{dur}+0.1\,r_\text{cut}+0.1\,r_\text{fmt}$, and $R=-1$ if no valid decision can be parsed. The weights are provisional; they have not been fit to human ratings.
+
+\section{Methods and Setup}
+
+\begin{table*}[t]
+\centering
+\caption{Mean reward $R$ on validation and test (300 records each, clip-relative cut reward). Acc.\ = target-clip accuracy; Sem.\ and Cut are mean components on test; latency is the median per decision on test. Rows marked $\dagger$ read hidden data and are references, not policies.}
+\label{tab:main}
+\footnotesize
+\begin{tabular}{lccccccc}
+\toprule
+Policy & Val $R$ & Val Acc. & Test $R$ (95\% CI) & Test Acc. & Sem. & Cut & Latency \\
+\midrule
+First & 0.618 & 0.213 & 0.632 (0.614--0.652) & 0.267 & -- & -- & -- \\
+Random & 0.657 & 0.300 & 0.659 (0.640--0.678) & 0.227 & -- & -- & -- \\
+Base Qwen3-1.7B & 0.738 & 0.567 & 0.730 (0.713--0.746) & 0.537 & 0.747 & 0.011 & 0.65\,s \\
+Best-of-8 SFT & 0.735 & 0.533 & -- & -- & -- & -- & -- \\
+DPO, seed 0 & 0.761 & 0.633 & 0.749 (0.734--0.764) & 0.613 & 0.799 & 0.020 & 1.05\,s \\
+DPO, seed 1 & 0.761 & 0.623 & 0.754 (0.739--0.769) & 0.607 & 0.804 & 0.021 & 1.09\,s \\
+DPO, seed 2 & 0.754 & 0.607 & 0.752 (0.737--0.767) & 0.610 & 0.799 & 0.020 & 1.08\,s \\
+GRPO (sum, then normalise) & 0.752 & 0.567 & \textbf{0.755} (0.738--0.771) & 0.570 & 0.763 & 0.135 & 1.06\,s \\
+MO-GRPO (normalise, then sum) & 0.733 & 0.527 & 0.735 (0.718--0.751) & 0.533 & 0.732 & 0.058 & 1.08\,s \\
+MO-GRPO from DPO seed 0 & 0.749 & 0.610 & -- & -- & -- & -- & -- \\
+\midrule
+Target clip$^\dagger$ & 0.805 & 1.000 & 0.799 (0.787--0.810) & 1.000 & -- & -- & -- \\
+Reward oracle$^\dagger$ & 0.952 & 0.780 & 0.946 (0.941--0.950) & 0.780 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textit{Policy.} Qwen3-1.7B~\cite{qwen3} with thinking mode off, loaded in 4-bit NF4 with a LoRA adapter~\cite{lora,qlora} ($r{=}16$, $\alpha{=}32$, all attention and MLP projections). Evaluation uses greedy decoding.
+
+\textit{Best-of-8 SFT.} The base model samples eight answers per training record; the highest-reward answer becomes the SFT target (300 steps, learning rate $10^{-5}$).
+
+\textit{GRPO.} TRL~\cite{trl} GRPO, 500 steps, 4 generations per prompt, temperature 0.9, learning rate $10^{-5}$, 8 completions per step. We compare TRL's default aggregation, which sums the weighted rewards and then normalises within the group (\emph{GRPO}), with MO-GRPO~\cite{mogrpo}, which normalises each reward before summing. One MO-GRPO run starts from the DPO adapter.
+
+\textit{Reward-ranked DPO.} Because the action space is small, we enumerate it instead of sampling. For each training record, every candidate is scored with $R$ at its best start on a 0.1\,s grid. The best clip is \emph{chosen}; a random clip at least 0.05 lower is \emph{rejected} (2,400 pairs, mean reward gap 0.27). The hidden target label is never read. DPO~\cite{dpo} uses $\beta{=}0.1$, learning rate $2{\times}10^{-5}$ and one epoch over 2,400 pairs (300 steps of 8), with seeds 0, 1 and 2.
+
+\textit{Evaluation.} We report mean $R$ with 95\% percentile bootstrap intervals~\cite{bootstrap} (2,000 resamples), \emph{clip accuracy} (the share of records where the target video is chosen), the semantic and cut components, and median generation latency. Paired comparisons resample the same records and also count per-record wins, losses and ties, and target clips fixed or broken. Baselines are \emph{first} (clip 0, start 0), \emph{random}, and two references that read hidden data: \emph{target clip} and the \emph{reward oracle} (argmax of $R$ over clips and a 0.25\,s start grid).
+All choices were made on validation; the test split was scored once, after the policies were fixed.
+
+\textit{Hardware.} One RTX 3060 Ti (8\,GB) under Windows 10, PyTorch 2.8, TRL 1.17.1. A GRPO run takes about 44\,min and a DPO run about 27\,min; about 3.6--3.9\,GB of GPU memory was in use during training.
+
+\section{Results}
+
+\begin{table}[t]
+\centering
+\caption{Paired differences on test. W/L/T: per-record wins/losses/ties of the first policy. Fix/Brk: target clips the first policy gets right and the second wrong, and the reverse.}
+\label{tab:paired}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+Pair & $\Delta R$ (95\% CI) & W/L/T & Fix/Brk \\
+\midrule
+DPO s0 -- base & $+0.019$ ($+0.007$, $+0.032$) & 67/52/181 & 30/7 \\
+DPO s1 -- base & $+0.024$ ($+0.013$, $+0.037$) & 87/59/154 & 31/10 \\
+DPO s2 -- base & $+0.023$ ($+0.012$, $+0.034$) & 74/62/164 & 27/5 \\
+GRPO -- base & $+0.025$ ($+0.016$, $+0.035$) & 181/113/6 & 12/2 \\
+MO-GRPO -- base & $+0.005$ ($-0.007$, $+0.016$) & 155/105/40 & 12/13 \\
+DPO s0 -- GRPO & $-0.006$ ($-0.019$, $+0.008$) & 118/172/10 & 23/10 \\
+DPO s0 -- MO-GRPO & $+0.014$ ($-0.001$, $+0.030$) & 101/140/59 & 40/16 \\
+MO-GRPO -- GRPO & $-0.020$ ($-0.033$, $-0.008$) & 110/134/56 & 9/20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Two reward loopholes}
+These runs used the earlier, absolute cut reward ($r_\text{cut}=p(t_0)$).
+The first GRPO policy answered \cmd{"start": 0.7} for 290 of 300 validation records.
+The cause was an artifact: in the 3\,fps MSR-VTT mirror the first frames are often near-duplicates, the motion cache stored 0 for frame 0, and every clip therefore showed an onset at 0.67\,s, the strongest onset in 33\% of validation clips.
+We overwrite the first two motion samples with the third and rebuilt the dataset.
+
+Retrained, GRPO started 198/300 clips at 5\,s and kept the base model's clip on 86\% of records.
+Moving its clip choices onto the base model's start offsets was worth +0.002 (CI $-0.009$ to $+0.013$), while a fixed 5\,s start applied to the base model's clips scored 0.767, against 0.769 for the GRPO policy.
+GRPO had learned a global timing rule.
+The clip-relative cut reward (Eq.~2) closes this: a fixed offset now earns a mean cut reward of 0.13--0.20, close to the 0.146 of a random start.
+All results below use it.
+
+\subsection{Main results}
+Table~\ref{tab:main} gives validation and test results; Table~\ref{tab:paired} gives paired test comparisons.
+
+\textit{DPO changes the clip.}
+All three DPO seeds beat the base model on test, with intervals above zero, and raise clip accuracy from 0.537 to 0.607--0.613, fixing 27--31 target clips for 5--10 broken.
+Their cut reward stays near the base model's (0.020 vs.\ 0.011), so the gain comes from the clip, not the timing.
+The same holds on validation, where the three seeds average 0.759 reward and 0.621 clip accuracy.
+
+\textit{GRPO changes the timing.}
+GRPO also beats the base model (+0.025), almost entirely through the cut component (0.135 vs.\ 0.011). On validation it kept the base model's clip on 276 of 300 records and fixed as many target clips as it broke (7/7).
+On total reward DPO and GRPO cannot be separated: DPO seed 0 minus GRPO is $-0.006$ on test and $+0.009$ on validation, and both intervals include zero.
+
+\textit{MO-GRPO does not help.}
+Normalising each reward before summing was below the default aggregation on both splits ($-0.020$ on test) and did not beat the base model; on validation it broke 20 target clips and fixed 8.
+Our reading is that per-reward normalisation gives the nearly constant format and duration rewards the same scale as the semantic and cut rewards, so their noise drives part of the update.
+Continuing MO-GRPO from the DPO adapter lost part of DPO's gain on validation ($-0.012$, CI $-0.019$ to $-0.005$) and drove its cut reward to 0.001.
+
+\textit{Best-of-8 SFT} did not improve on the base model (0.735 vs.\ 0.738 on validation). Its targets were selected before the motion fix and were not regenerated.
+
+\subsection{Why GRPO does not learn clip choice}
+We trained GRPO with only the semantic and format rewards to isolate clip choice.
+With 4 generations at temperature 0.9, 80--100\% of groups had zero reward variance at every logging step; with 8 generations at temperature 1.2 it was 70--100\%, and policy entropy fell from 0.063 to 0.015. Both runs were stopped after about 100 steps.
+In almost every group all samples pick the same clip, so the group-relative advantage is zero.
+The clip is effectively one near-deterministic token, and sampling more widely does not change that.
+The obstacle is exploration, not the reward mix. Reward-ranked DPO avoids it by enumerating the four clips instead of sampling them.
+
+\subsection{Robustness to the semantic encoder}
+We re-embedded all clips and captions with SigLIP~\cite{siglip} (base, patch 16, 224\,px) and rescored the saved validation predictions without retraining.
+The ranking was unchanged and every paired difference kept its sign and significance: DPO seeds minus base +0.023, +0.025 and +0.017 (all intervals above zero); GRPO minus base +0.016 (+0.006 to +0.026); MO-GRPO minus base +0.001 (interval includes zero).
+The DPO gain is therefore not specific to the CLIP encoder used in training, although both encoders are frozen proxies for human judgement.
+
+\subsection{Cost}
+Fine-tuned policies take 1.05--1.09\,s per decision at the median, against 0.65\,s for the base model on the same GPU. Training all six final policies took 4\,h 18\,min on one consumer GPU.
+
+\section{Limitations}
+No human-rating study has been run, so we do not know whether the rewards or their weights agree with viewers; a rating tool is built but unused.
+GRPO and MO-GRPO were run with one seed each; only DPO has three.
+Motion comes from a 3\,fps mirror, so onsets are known only to about 0.33\,s.
+MSR-VTT clips and FMA tracks are not short-form social video, and splits are hash-based rather than the official ones.
+The reward oracle reaches 0.780 clip accuracy, so the reward and the target label disagree on about a fifth of records.
+Finally, this is one decision, not a full edit.
+
+\section{Conclusion}
+A 1.7B text-only policy can learn parts of an editing decision from rewards it never observes.
+Online GRPO found two reward loopholes before it learned anything useful, and with them closed it learned timing but not clip choice, because groups of samples rarely disagree on the clip.
+Offline DPO on reward-ranked pairs over the enumerated actions changed clip choice reliably across three seeds and on held-out data.
+Next steps are a human study of the rewards, exploration for GRPO on the clip token, and MO-GRPO with weights that discount near-constant rewards.
+
+\IEEEtriggeratref{9}
+\begin{thebibliography}{99}
+\footnotesize
+
+\bibitem{lave}
+B. Wang, Y. Li, Z. Lv, H. Xia, Y. Xu, and R. Sodhi, ``LAVE: LLM-powered agent assistance and language augmentation for video editing,'' in \textit{Proc. 29th Int. Conf. Intelligent User Interfaces (IUI)}, 2024, pp. 699--714, doi: 10.1145/3640543.3645143.
+
+\bibitem{editduet}
+M. Sandoval-Casta\~{n}eda, B. Russell, J. Sivic, G. Shakhnarovich, and F. Caba Heilbron, ``EditDuet: A multi-agent system for video non-linear editing,'' in \textit{Proc. SIGGRAPH Conf. Papers}, 2025, art. 2, pp. 1--11, doi: 10.1145/3721238.3730761.
+
+\bibitem{videoagent}
+H. Zhou, L. Huang, J. Wang, B. Zhou, S. Wu, L. Xia, and C. Huang, ``VideoAgent: All-in-one framework for video understanding and editing,'' in \textit{Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP)}, 2026, pp. 21860--21906.
+
+\bibitem{refinecut}
+H. Wang, C. Feng, L. Bian, R. Huang, L. Wei, Y. Wen, X. Chen, and X. Tang, ``Plans you can check: Verifier-grounded learning of an open-weight planner for executable video-editing,'' in \textit{Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP)}, 2026, pp. 39151--39174.
+
+\bibitem{zhao}
+L. Zhao, Z. Cao, and X. Hu, ``When fine-grained credit assignment helps and hurts: Multimodal agentic reinforcement learning through video editing,'' arXiv:2610.35497, 2026 (preprint).
+
+\bibitem{deepseekmath}
+Z. Shao \textit{et al.}, ``DeepSeekMath: Pushing the limits of mathematical reasoning in open language models,'' arXiv:2402.03300, 2024.
+
+\bibitem{r1}
+D. Guo \textit{et al.}, ``DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning,'' \textit{Nature}, vol. 645, pp. 633--638, 2025, doi: 10.1038/s41586-025-09422-z.
+
+\bibitem{glance}
+Z. Lin \textit{et al.}, ``GLANCE: A global-local coordination multi-agent framework for music-grounded non-linear video editing,'' arXiv:2604.05076, 2026 (preprint).
+
+\bibitem{cutclaw}
+S. Zhao, Y. Hu, Y. Shan, Y. Wei, and X. Cun, ``CutClaw: Agentic hours-long video editing via music synchronization,'' arXiv:2603.29664, 2026 (preprint).
+
+\bibitem{rlvrr}
+Y. Jiang \textit{et al.}, ``From verifiable dot to reward chain: Harnessing verifiable reference-based rewards for reinforcement learning of open-ended generation,'' in \textit{Proc. Int. Conf. Learning Representations (ICLR)}, 2026.
+
+\bibitem{writingzero}
+R. Jia \textit{et al.}, ``Writing-Zero: Bridge the gap between non-verifiable tasks and verifiable rewards,'' arXiv:2506.00103, 2025 (preprint).
+
+\bibitem{mogrpo}
+Y. Ichihara, Y. Jinnai, T. Morimura, M. Sakamoto, R. Mitsuhashi, and E. Uchibe, ``MO-GRPO: Mitigating reward hacking of group relative policy optimization on multi-objective problems,'' \textit{Trans. Assoc. Comput. Linguistics}, vol. 14, pp. 1867--1882, 2026, doi: 10.1162/tacl.a.782.
+
+\bibitem{hackingsurvey}
+A. Morampudi, U. Irrinki, R. Grandhi, V. Pagadala, and M. Maddula, ``A survey of reward hacking in agentic large language model systems,'' \textit{Discover Artificial Intelligence}, vol. 6, art. 825, 2026, doi: 10.1007/s44163-026-01980-z.
+
+\bibitem{msrvtt}
+J. Xu, T. Mei, T. Yao, and Y. Rui, ``MSR-VTT: A large video description dataset for bridging video and language,'' in \textit{Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, 2016, pp. 5288--5296, doi: 10.1109/CVPR.2016.571.
+
+\bibitem{fma}
+M. Defferrard, K. Benzi, P. Vandergheynst, and X. Bresson, ``FMA: A dataset for music analysis,'' in \textit{Proc. 18th Int. Society for Music Information Retrieval Conf. (ISMIR)}, 2017, pp. 316--323.
+
+\bibitem{librosa}
+B. McFee \textit{et al.}, ``librosa: Audio and music signal analysis in Python,'' in \textit{Proc. 14th Python in Science Conf. (SciPy)}, 2015, pp. 18--24, doi: 10.25080/Majora-7b98e3ed-003.
+
+\bibitem{clip}
+A. Radford \textit{et al.}, ``Learning transferable visual models from natural language supervision,'' in \textit{Proc. 38th Int. Conf. Machine Learning (ICML)}, 2021, pp. 8748--8763.
+
+\bibitem{qwen3}
+A. Yang \textit{et al.}, ``Qwen3 technical report,'' arXiv:2505.09388, 2025.
+
+\bibitem{lora}
+E. J. Hu \textit{et al.}, ``LoRA: Low-rank adaptation of large language models,'' in \textit{Proc. Int. Conf. Learning Representations (ICLR)}, 2022.
+
+\bibitem{qlora}
+T. Dettmers, A. Pagnoni, A. Holtzman, and L. Zettlemoyer, ``QLoRA: Efficient finetuning of quantized LLMs,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 36, 2023, pp. 10088--10115.
+
+\bibitem{trl}
+L. von Werra \textit{et al.}, ``TRL: Transformers reinforcement learning,'' GitHub repository, 2020. [Online]. Available: \url{https://github.com/huggingface/trl}
+
+\bibitem{dpo}
+R. Rafailov, A. Sharma, E. Mitchell, C. D. Manning, S. Ermon, and C. Finn, ``Direct preference optimization: Your language model is secretly a reward model,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 36, 2023, pp. 53728--53741.
+
+\bibitem{bootstrap}
+B. Efron and R. J. Tibshirani, \textit{An Introduction to the Bootstrap}. New York, NY, USA: Chapman \& Hall, 1993.
+
+\bibitem{siglip}
+X. Zhai, B. Mustafa, A. Kolesnikov, and L. Beyer, ``Sigmoid loss for language image pre-training,'' in \textit{Proc. IEEE/CVF Int. Conf. Computer Vision (ICCV)}, 2023, pp. 11941--11952, doi: 10.1109/ICCV51070.2023.01100.
+
+\end{thebibliography}
+
+\end{document}
