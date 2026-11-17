@@ -1,0 +1,8 @@
+# Analysis notebook (Part 1): CPU only
+numpy>=1.26
+pandas>=2.1
+matplotlib>=3.8
+jupyter>=1.0
+# Full pipeline (Part 2): see ../requirements.txt and ../requirements-train.txt.
+# Versions used for the final runs: Python 3.12.14, torch 2.8.0+cu126,
+# transformers 5.22.1, trl 1.17.1, peft 0.21.2, bitsandbytes 0.50.2

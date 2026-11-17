@@ -1,0 +1,8 @@
+policy,clip_mean_reward,siglip_mean_reward,siglip_semantic
+base,0.738,0.732,0.743
+dpo_s0,0.761,0.755,0.792
+dpo_s1,0.761,0.757,0.799
+dpo_s2,0.754,0.749,0.777
+grpo_sum,0.752,0.748,0.740
+grpo_mo,0.733,0.733,0.721
+grpo_mo_from_dpo,0.749,0.743,0.774

@@ -1,0 +1,10 @@
+variant,change,effect,source
+motion_fix_removed,first motion samples left at 0,GRPO answers start 0.7 s on 290/300 val records,docs/RESULTS.md (2026-11-07)
+absolute_cut_reward,r_cut = p(t0) instead of clip-relative,fixed 5 s start scores 0.767 vs GRPO 0.769,docs/RESULTS.md (2026-11-07)
+rewards_removed,GRPO on semantic + format only,80-100% of groups have zero reward variance; stopped at ~100 steps,docs/RESULTS.md (2026-11-10)
+wider_sampling,G=8 at temperature 1.2,still 70-100% zero-variance groups; entropy 0.063 -> 0.015,docs/RESULTS.md (2026-11-10)
+aggregation_rule,MO-GRPO vs GRPO (val),-0.019 (-0.032 to -0.006),docs/RESULTS.md (2026-11-12)
+initialisation,MO-GRPO from DPO s0 vs DPO s0 (val),-0.012 (-0.019 to -0.005); cut reward 0.001,docs/RESULTS.md (2026-11-12)
+random_seed,DPO seeds 0/1/2 (val),mean 0.759 (0.754-0.761); accuracy 0.607-0.633,docs/RESULTS.md (2026-11-12)
+sample,validation -> test,all DPO and GRPO gains over base replicate,docs/RESULTS.md (2026-11-12)
+semantic_encoder,CLIP -> SigLIP (val),same ranking; GRPO - base +0.016 (+0.006 to +0.026),docs/RESULTS.md (SigLIP check)
