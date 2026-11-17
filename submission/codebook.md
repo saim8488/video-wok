@@ -64,6 +64,44 @@ An answer that cannot be parsed gets reward -1.
 - `results/siglip_val.csv`: the same validation predictions rescored with SigLIP instead of CLIP (`clip_mean_reward`, `siglip_mean_reward`, `siglip_semantic`).
 - `results/robustness.csv`: one component changed at a time, with the effect and the date of the run in `docs/RESULTS.md`.
 
+## 6. Files parsed from the saved runs (`results/export_results.py`)
+
+These four files are copied out of `runs/` without re-running or re-scoring anything. The notebook checks them against the three summary files above.
+
+`results/components.csv`: one row per policy, split and semantic encoder, from `runs/eval_*/<policy>/report.json`.
+
+| Column | Meaning |
+|---|---|
+| `split`, `encoder` | val or test; `clip` (training reward) or `siglip` (robustness check) |
+| `policy` | as in section 3, plus `grpo_v2` (GRPO run 2, trained with the absolute cut reward, rescored) |
+| `mean_reward`, `ci_low`, `ci_high` | Mean total reward R and its 95% bootstrap interval (2,000 resamples, seed 0) |
+| `clip_accuracy`, `parse_rate` | Share of records with the target clip; share of answers that parse |
+| `semantic`, `energy`, `duration`, `cut`, `format` | Mean of each reward component (0 to 1) |
+| `latency_p50_s` | Median seconds per decision (empty for baselines) |
+
+`results/paired_all.csv`: every paired comparison in `runs/eval_*/paired/paired.json`. Columns as in section 4, plus `encoder` and `same_clip` (records where both policies pick the same clip). `paired_results.csv` was typed from these reports; three of its values were rounded twice and are 0.001 off (listed by the notebook).
+
+`results/predictions.csv`: the saved answer of each policy on each record (`runs/eval_*/<policy>_predictions.jsonl`).
+
+| Column | Meaning |
+|---|---|
+| `split`, `policy`, `record_id` | As above; `grpo_v1` and `grpo_v2` are the two GRPO runs that showed the start-time loopholes |
+| `clip`, `start` | The parsed answer: candidate index 0 to 3 and start offset in seconds |
+| `latency_s` | Seconds to generate the answer |
+
+`results/training_logs.csv`: the metrics TRL logged every 10 steps (`runs/*.log`).
+
+| Column | Meaning |
+|---|---|
+| `run` | Training run: `grpo_sum`, `grpo_mo`, `grpo_mo_from_dpo`, `grpo_v1`, `grpo_v2`, `grpo_semantic_only_t09_g4` / `_t12_g8` (semantic + format rewards only, 4 answers at T 0.9 / 8 answers at T 1.2), `dpo_s0/1/2`, `sft_best_of_8` |
+| `step` | Training step |
+| `loss` | Training loss |
+| `reward`, `reward_std` | GRPO: mean total reward of the sampled answers and its spread |
+| `frac_zero_std` | GRPO: share of groups where every sampled answer got the same reward (zero advantage) |
+| `entropy` | GRPO: mean token entropy of the policy |
+| `semantic` ... `format` | GRPO: mean of each reward component on the sampled answers |
+| `dpo_accuracy`, `dpo_margin` | DPO: share of pairs where the chosen answer gets the higher implicit reward, and the mean margin |
+
 ## Reward components (all in [0, 1])
 
 | Name | Weight | Meaning |

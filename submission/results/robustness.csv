@@ -1,5 +1,5 @@
 variant,change,effect,source
-motion_fix_removed,first motion samples left at 0,GRPO answers start 0.7 s on 290/300 val records,docs/RESULTS.md (2026-11-07)
+motion_fix_removed,first motion samples left at 0,GRPO answers start 0.7 s on 288/300 val records,docs/RESULTS.md (2026-11-07)
 absolute_cut_reward,r_cut = p(t0) instead of clip-relative,fixed 5 s start scores 0.767 vs GRPO 0.769,docs/RESULTS.md (2026-11-07)
 rewards_removed,GRPO on semantic + format only,80-100% of groups have zero reward variance; stopped at ~100 steps,docs/RESULTS.md (2026-11-10)
 wider_sampling,G=8 at temperature 1.2,still 70-100% zero-variance groups; entropy 0.063 -> 0.015,docs/RESULTS.md (2026-11-10)
